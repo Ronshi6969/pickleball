@@ -64,7 +64,7 @@ unset($_SESSION['flash_success'], $_SESSION['flash_error']);
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Manager | Play Together Pickleball</title>
+  <title>Manager | PickleSmash</title>
   <link rel="icon" type="image/png" href="../assets/img/logo-mark.png">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-rbsA2VBKQhggwzxH7pPCaAqO46MgnOM80zW1RWuH61DGLwZJEdK2Kadq2F9CUG65" crossorigin="anonymous">
   <link rel="stylesheet" href="../style.css">
@@ -75,7 +75,7 @@ unset($_SESSION['flash_success'], $_SESSION['flash_error']);
   <div class="container">
     <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" href="../index.html">
       <img src="../assets/img/logo-mark.png" alt="Logo" width="32" height="32" class="rounded bg-white p-1">
-      <span>Play Together Pickleball</span>
+      <span>PickleSmash</span>
     </a>
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
       <span class="navbar-toggler-icon"></span>
@@ -150,7 +150,7 @@ unset($_SESSION['flash_success'], $_SESSION['flash_error']);
   </div>
 
   <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-    <h2 class="h4 fw-bold mb-0">All Play Together Branches</h2>
+    <h2 class="h4 fw-bold mb-0">All PickleSmash Branches</h2>
     <a href="venue.php#add-branch" class="btn btn-sm btn-outline-green">+ Add Branch</a>
   </div>
   <div class="row g-3 mb-4">
@@ -203,7 +203,7 @@ unset($_SESSION['flash_success'], $_SESSION['flash_error']);
 
 <footer class="py-4 bg-white border-top mt-auto">
   <div class="container d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
-    <div><strong class="text-success">Play Together Pickleball Club</strong><div class="small text-muted">Open Daily &middot; 6:00 AM - 11:00 PM</div></div>
+    <div><strong class="text-success">PickleSmash Pickleball Club</strong><div class="small text-muted">Open Daily &middot; 6:00 AM - 11:00 PM</div></div>
     <div class="small text-muted">Cavite Branches: Silang &middot; Dasmarinas &middot; Imus &middot; Bacoor &middot; Trece</div>
   </div>
 </footer>
