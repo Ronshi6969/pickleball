@@ -1,0 +1,206 @@
+<?php
+require_once 'connect.php';
+
+if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'player') {
+    header("Location: login.php?next=dashboard.php");
+    exit;
+}
+
+$uid = (int)$_SESSION['user_id'];
+
+// Handle booking cancellation
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'cancel_booking') {
+    $bid = (int)($_POST['booking_id'] ?? 0);
+    $sqlB = "SELECT b.*, c.name AS court_name, v.name AS venue_name
+             FROM bookings b
+             JOIN courts c ON c.id = b.court_id
+             JOIN venues v ON v.id = c.venue_id
+             WHERE b.id = ? AND b.user_id = ? AND b.status = 'confirmed'";
+    $resB = sqlsrv_query($conn, $sqlB, array($bid, $uid));
+    $b = sqlsrv_fetch_array($resB, SQLSRV_FETCH_ASSOC);
+
+    $startsAt = $b ? ($b['booking_date'] . sprintf(' %02d:00:00', (int)$b['start_hour'])) : '';
+    if (!$b || $startsAt <= date('Y-m-d H:i:s')) {
+        $_SESSION['flash_error'] = 'This booking cannot be cancelled.';
+    } else {
+        sqlsrv_query($conn, "DELETE FROM booking_slots WHERE booking_id = ?", array($bid));
+        sqlsrv_query($conn, "UPDATE bookings SET status = 'cancelled' WHERE id = ?", array($bid));
+        $_SESSION['flash_success'] = "Your booking for {$b['court_name']} at {$b['venue_name']} (Ref {$b['reference']}) was cancelled.";
+    }
+    header("Location: dashboard.php");
+    exit;
+}
+
+// Fetch user info
+$resUser = sqlsrv_query($conn, "SELECT id, name, email, avatar, skill_level FROM users WHERE id = ?", array($uid));
+$user = sqlsrv_fetch_array($resUser, SQLSRV_FETCH_ASSOC);
+
+$tab = (($_GET['tab'] ?? 'upcoming') === 'history') ? 'history' : 'upcoming';
+$today = date('Y-m-d');
+$now = date('Y-m-d H:i:s');
+
+// Fetch bookings
+$sqlBookings = "SELECT b.id, b.reference, b.booking_date, b.start_hour, b.end_hour, b.total_price, b.status,
+                       c.name AS court_name, v.name AS venue_name
+                FROM bookings b
+                JOIN courts c ON c.id = b.court_id
+                JOIN venues v ON v.id = c.venue_id
+                WHERE b.user_id = ? AND ";
+if ($tab === 'upcoming') {
+    $sqlBookings .= "b.status = 'confirmed' AND b.booking_date >= ? ORDER BY b.booking_date, b.start_hour";
+} else {
+    $sqlBookings .= "(b.status = 'cancelled' OR b.booking_date < ?) ORDER BY b.booking_date DESC";
+}
+$resBook = sqlsrv_query($conn, $sqlBookings, array($uid, $today));
+$bookings = [];
+while ($r = sqlsrv_fetch_array($resBook, SQLSRV_FETCH_ASSOC)) {
+    $bookings[] = $r;
+}
+
+// Fetch open plays
+$sqlPlays = "SELECT r.id AS reg_id, r.slots, r.amount, r.status, o.id AS play_id, o.title, o.play_date,
+                    o.start_time, o.end_time, v.name AS venue_name
+             FROM open_play_registrations r
+             JOIN open_plays o ON o.id = r.open_play_id
+             JOIN venues v ON v.id = o.venue_id
+             WHERE r.user_id = ? AND ";
+if ($tab === 'upcoming') {
+    $sqlPlays .= "r.status = 'joined' AND o.play_date >= ? ORDER BY o.play_date, o.start_time";
+} else {
+    $sqlPlays .= "(r.status = 'cancelled' OR o.play_date < ?) ORDER BY o.play_date DESC";
+}
+$resPlay = sqlsrv_query($conn, $sqlPlays, array($uid, $today));
+$plays = [];
+while ($r = sqlsrv_fetch_array($resPlay, SQLSRV_FETCH_ASSOC)) {
+    $plays[] = $r;
+}
+
+$pageTitle = 'My Plays';
+$activeNav = 'dash';
+include 'header.php';
+?>
+
+<!-- Player Header -->
+<section class="bg-white border-bottom py-4">
+  <div class="container">
+    <div class="d-flex flex-column flex-md-row align-items-md-center gap-3">
+      <?php if (!empty($user['avatar']) && file_exists($user['avatar'])): ?>
+        <img src="<?php echo htmlspecialchars($user['avatar']); ?>" alt="Profile photo" class="avatar-img">
+      <?php else: ?>
+        <?php $init = strtoupper(substr($user['name'], 0, 1)); ?>
+        <div class="avatar-placeholder"><?php echo htmlspecialchars($init); ?></div>
+      <?php endif; ?>
+
+      <div>
+        <h1 class="h3 fw-bold mb-1">Hello, <?php echo htmlspecialchars(explode(' ', $user['name'])[0]); ?>!</h1>
+        <p class="text-muted mb-2"><?php echo htmlspecialchars($user['name']); ?> &middot; <?php echo htmlspecialchars(ucfirst($user['skill_level'])); ?> Pickleball Player</p>
+        <div class="d-flex flex-wrap gap-2">
+          <a href="profile.php" class="btn btn-sm btn-green">Edit Profile</a>
+          <a href="openplays.php" class="btn btn-sm btn-outline-green">Find a Game</a>
+          <a href="venues.php" class="btn btn-sm btn-outline-green">Rent a Court</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="container py-4">
+  <!-- Tabs -->
+  <ul class="nav nav-pills mb-4">
+    <li class="nav-item">
+      <a class="nav-link <?php echo $tab === 'upcoming' ? 'active bg-success' : 'text-success'; ?>" href="dashboard.php">Upcoming</a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link <?php echo $tab === 'history' ? 'active bg-success' : 'text-success'; ?>" href="dashboard.php?tab=history">Past Activity</a>
+    </li>
+  </ul>
+
+  <!-- Reserved Courts -->
+  <h2 class="h4 fw-bold mb-3"><?php echo $tab === 'upcoming' ? 'Reserved Courts' : 'Past Court Rentals'; ?></h2>
+  <?php if (empty($bookings)): ?>
+    <div class="alert alert-light border mb-4">
+      <?php echo $tab === 'upcoming' ? 'No court bookings yet. <a href="venues.php">Browse courts</a>.' : 'No past court rentals yet.'; ?>
+    </div>
+  <?php else: ?>
+    <?php foreach ($bookings as $b): ?>
+      <?php
+      $bid = (int)$b['id'];
+      $startsAt = $b['booking_date'] . sprintf(' %02d:00:00', (int)$b['start_hour']);
+      $cancellable = ($b['status'] === 'confirmed' && $startsAt > $now);
+      $timeText = hour_label($b['start_hour']) . ' to ' . (((int)$b['end_hour'] === 24) ? '12:00 AM' : hour_label($b['end_hour']));
+      ?>
+      <div class="card mb-3">
+        <div class="card-body d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+          <div>
+            <h5 class="fw-bold mb-1"><?php echo htmlspecialchars($b['court_name']); ?> <span class="fw-normal small text-muted">at <?php echo htmlspecialchars($b['venue_name']); ?></span></h5>
+            <div class="mb-1"><strong><?php echo date_label($b['booking_date']); ?></strong> &middot; <?php echo $timeText; ?></div>
+            <div class="small text-muted">Ref <?php echo htmlspecialchars($b['reference']); ?> &middot; <?php echo money($b['total_price']); ?></div>
+          </div>
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <?php if ($b['status'] === 'cancelled'): ?>
+              <span class="badge bg-danger">Cancelled</span>
+            <?php endif; ?>
+            <a href="receipt.php?type=booking&id=<?php echo $bid; ?>" class="btn btn-sm btn-outline-secondary">Receipt</a>
+            <?php if ($cancellable): ?>
+              <button type="button" class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#cancelModal<?php echo $bid; ?>">Cancel</button>
+
+              <!-- Cancel Confirmation Modal -->
+              <div class="modal fade" id="cancelModal<?php echo $bid; ?>" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                  <div class="modal-content">
+                    <form method="POST" action="dashboard.php">
+                      <input type="hidden" name="action" value="cancel_booking">
+                      <input type="hidden" name="booking_id" value="<?php echo $bid; ?>">
+                      <div class="modal-header">
+                        <h5 class="modal-title">Cancel Booking?</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                      </div>
+                      <div class="modal-body">
+                        Are you sure you want to cancel your booking for <strong><?php echo htmlspecialchars($b['court_name']); ?></strong> at <strong><?php echo htmlspecialchars($b['venue_name']); ?></strong>?
+                      </div>
+                      <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Keep Booking</button>
+                        <button type="submit" class="btn btn-danger">Yes, Cancel Booking</button>
+                      </div>
+                    </form>
+                  </div>
+                </div>
+              </div>
+            <?php endif; ?>
+          </div>
+        </div>
+      </div>
+    <?php endforeach; ?>
+  <?php endif; ?>
+
+  <!-- Joined Open Plays -->
+  <h2 class="h4 fw-bold mt-4 mb-3"><?php echo $tab === 'upcoming' ? 'Joined Open Plays' : 'Past Open Plays'; ?></h2>
+  <?php if (empty($plays)): ?>
+    <div class="alert alert-light border">
+      <?php echo $tab === 'upcoming' ? 'You have not joined any open plays yet. <a href="openplays.php">See open plays</a>.' : 'No past open plays yet.'; ?>
+    </div>
+  <?php else: ?>
+    <?php foreach ($plays as $p): ?>
+      <div class="card mb-3">
+        <div class="card-body d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+          <div>
+            <h5 class="fw-bold mb-1"><?php echo htmlspecialchars($p['title']); ?> <span class="fw-normal small text-muted">at <?php echo htmlspecialchars($p['venue_name']); ?></span></h5>
+            <div class="mb-1"><strong><?php echo date_label($p['play_date']); ?></strong> &middot; <?php echo time_label($p['start_time']) . ' to ' . time_label($p['end_time']); ?></div>
+            <div class="small text-muted"><?php echo (int)$p['slots']; ?> slot<?php echo (int)$p['slots'] > 1 ? 's' : ''; ?> &middot; <?php echo money($p['amount']); ?></div>
+          </div>
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <?php if ($p['status'] === 'cancelled'): ?>
+              <span class="badge bg-danger">Left</span>
+            <?php endif; ?>
+            <a href="receipt.php?type=openplay&id=<?php echo (int)$p['reg_id']; ?>" class="btn btn-sm btn-outline-secondary">Receipt</a>
+            <?php if ($tab === 'upcoming'): ?>
+              <a href="openplays.php?date=<?php echo urlencode($p['play_date']); ?>#play-<?php echo (int)$p['play_id']; ?>" class="btn btn-sm btn-outline-green">View</a>
+            <?php endif; ?>
+          </div>
+        </div>
+      </div>
+    <?php endforeach; ?>
+  <?php endif; ?>
+</div>
+
+<?php include 'footer.php'; ?>

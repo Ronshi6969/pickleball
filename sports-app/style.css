@@ -1,0 +1,193 @@
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: "Segoe UI", Arial, sans-serif;
+  background-color: #eef5f0;
+  color: #1f2d25;
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+main {
+  flex: 1;
+}
+
+/* Navbar (matching Lab 7 dark green #0b5d3b) */
+.bg-green {
+  background-color: #0b5d3b !important;
+}
+
+/* Hero Banner with Court Background Photo (full bottom framing, flat overlay, no gradient/shadow) */
+.hero-wrap {
+  position: relative;
+  min-height: 460px;
+  background-color: #0b5d3b;
+  background-image: url("assets/img/hero-court.jpg");
+  background-position: center bottom;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+
+.hero-wrap::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: rgba(11, 38, 25, 0.72);
+}
+
+.hero-wrap .container {
+  position: relative;
+  z-index: 1;
+}
+
+/* Clean Card Hover (Bootstrap Lab override without shadow/gradient) */
+.card {
+  border: 1px solid #a9c4b3;
+  transition: border-color 0.2s ease;
+}
+
+.card:hover {
+  border-color: #0b5d3b;
+}
+
+.card-img-top {
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+/* Lab 7 Form Box & Table Form Styles */
+.form-box {
+  background-color: #ffffff;
+  border: 1px solid #a9c4b3;
+  border-top: 5px solid #0b5d3b;
+  padding: 28px;
+  border-radius: 10px;
+  width: 100%;
+  max-width: 520px;
+  margin: 24px auto;
+}
+
+.form-box.wide {
+  max-width: 720px;
+}
+
+.form-box h1,
+.form-box h2 {
+  color: #0b5d3b;
+}
+
+.table-form {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table-form th,
+.table-form td {
+  border: 1px solid #a9c4b3;
+  padding: 10px 14px;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.table-form th {
+  background-color: #0b5d3b;
+  color: #ffffff;
+}
+
+.table-form tr:nth-child(even) td {
+  background-color: #f3f8f4;
+}
+
+.table-form tr.section td {
+  background-color: #d9eadf;
+  font-weight: 700;
+  color: #0b5d3b;
+}
+
+.table-form td:first-child {
+  font-weight: 600;
+  width: 34%;
+}
+
+/* Green Action Button matching Lab 7 (#0b6b3f) */
+.btn-green {
+  background-color: #0b6b3f;
+  border-color: #0b6b3f;
+  color: #ffffff;
+}
+
+.btn-green:hover,
+.btn-green:focus {
+  background-color: #084d2d;
+  border-color: #084d2d;
+  color: #ffffff;
+}
+
+.btn-outline-green {
+  border-color: #0b6b3f;
+  color: #0b6b3f;
+  background-color: #ffffff;
+}
+
+.btn-outline-green:hover {
+  background-color: #0b6b3f;
+  border-color: #0b6b3f;
+  color: #ffffff;
+}
+
+/* Profile & Branch Photos */
+.avatar-img {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #0b5d3b;
+}
+
+.avatar-placeholder {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background-color: #0b5d3b;
+  color: #ffffff;
+  font-size: 28px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.branch-thumb {
+  width: 100%;
+  max-width: 260px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid #a9c4b3;
+}
+
+.radios label {
+  margin-right: 16px;
+  font-weight: normal;
+  cursor: pointer;
+}
+
+.radios input[type="radio"] {
+  width: auto;
+  margin-right: 6px;
+}
+
+.receipt-box {
+  max-width: 520px;
+  margin: 28px auto;
+  background-color: #ffffff;
+  border: 1px solid #a9c4b3;
+  border-top: 5px solid #0b5d3b;
+  border-radius: 10px;
+  padding: 28px;
+}
