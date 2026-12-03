@@ -209,7 +209,7 @@ unset($_SESSION['flash_error']);
         <?php elseif (!$hasOpen): ?>
           <div class="alert alert-light border mb-0">No open slots left for this date. Please select another date above.</div>
         <?php else: ?>
-          <form method="POST" action="book_process.php">
+          <form method="POST" action="book_review.php">
             <input type="hidden" name="court_id" value="<?php echo (int)$court['id']; ?>">
             <input type="hidden" name="date" value="<?php echo htmlspecialchars($date); ?>">
             <div class="row g-3 mb-3">
@@ -232,7 +232,8 @@ unset($_SESSION['flash_error']);
                 </select>
               </div>
             </div>
-            <button type="submit" class="btn btn-green w-100">Confirm Booking</button>
+            <p class="small text-muted mb-3">Rate is &#8369;<?php echo number_format((float)$court['hourly_rate'], 2); ?>/hour. Next step shows your total payment and confirmation before booking.</p>
+            <button type="submit" class="btn btn-green w-100">Review Booking &amp; Total Payment</button>
           </form>
         <?php endif; ?>
       </div>
