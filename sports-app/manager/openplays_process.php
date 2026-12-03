@@ -48,7 +48,7 @@ if ($action === 'save') {
     $end   = (isset($_POST['end_time']) ? trim($_POST['end_time']) : '');
     $skill = (isset($_POST['skill_level']) ? $_POST['skill_level'] : 'all');
     $used  = (isset($_POST['courts_used']) ? (int)$_POST['courts_used'] : 1);
-    $max   = (isset($_POST['max_slots']) ? (int)$_POST['max_slots'] : 20);
+    $max   = (isset($_POST['max_slots']) ? (int)$_POST['max_slots'] : 4);
     $price = (isset($_POST['price']) ? (float)$_POST['price'] : -1);
 
     $error = '';
@@ -57,7 +57,8 @@ if ($action === 'save') {
     elseif ($opId === 0 && $date < $today) { $error = 'Date cannot be in the past.'; }
     elseif ($start === '' || $end === '' || $end <= $start) { $error = 'End time must be later than start time.'; }
     elseif (!in_array($skill, ['all', 'beginner', 'intermediate', 'advanced'])) { $error = 'Choose a valid skill level.'; }
-    elseif ($used < 1 || $used > 50 || $max < 1 || $max > 500 || $price < 0) { $error = 'Enter valid courts, slots, and price.'; }
+    elseif ($used < 1 || $used > 50 || $max < 1 || $price < 0) { $error = 'Enter valid courts, slots, and price.'; }
+    elseif ($max > ($used * 4)) { $error = 'Maximum of 4 players per court is allowed (max ' . ($used * 4) . ' slots for ' . $used . ' court/s).'; }
 
     if ($error === '' && $opId > 0) {
         $resT = sqlsrv_query($conn, "SELECT COALESCE(SUM(slots), 0) AS taken FROM open_play_registrations WHERE open_play_id = ? AND status = 'joined'", array($opId));

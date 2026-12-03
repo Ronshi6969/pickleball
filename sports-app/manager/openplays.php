@@ -182,7 +182,8 @@ unset($_SESSION['flash_success'], $_SESSION['flash_error']);
         </div>
         <div class="col-4 col-md-3">
           <label for="max_slots" class="form-label fw-semibold">Total Slots</label>
-          <input type="number" id="max_slots" name="max_slots" class="form-control" min="1" value="<?php echo htmlspecialchars(isset($editing['max_slots']) ? $editing['max_slots'] : 20); ?>" required>
+          <input type="number" id="max_slots" name="max_slots" class="form-control" min="1" value="<?php echo htmlspecialchars(isset($editing['max_slots']) ? $editing['max_slots'] : 4); ?>" required>
+          <div class="form-text">Max 4 players per court.</div>
         </div>
         <div class="col-4 col-md-3">
           <label for="price" class="form-label fw-semibold">Price per Slot (&#8369;)</label>
@@ -240,7 +241,10 @@ unset($_SESSION['flash_success'], $_SESSION['flash_error']);
               <?php if ($isPast): ?><span class="badge bg-secondary ms-1">Past</span><?php endif; ?><br>
               <span class="small text-muted">Pickleball &middot; <?php echo htmlspecialchars($p['skill_level']); ?></span>
             </td>
-            <td><?php echo (int)$p['taken']; ?> / <?php echo (int)$p['max_slots']; ?></td>
+            <td>
+              <?php echo (int)$p['taken']; ?> / <?php echo (int)$p['max_slots']; ?><br>
+              <span class="small text-muted"><?php echo (int)$p['courts_used']; ?> court<?php echo (int)$p['courts_used'] > 1 ? 's' : ''; ?></span>
+            </td>
             <td>&#8369;<?php echo number_format((float)$p['price'], 2); ?></td>
             <td>
               <div class="d-flex gap-2 flex-wrap">

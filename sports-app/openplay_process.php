@@ -48,8 +48,9 @@ $existing = sqlsrv_fetch_array($resEx, SQLSRV_FETCH_ASSOC);
 
 if ($action === 'join') {
     $slots = (isset($_POST['slots']) ? (int)$_POST['slots'] : 0);
-    if ($slots < 1 || $slots > 10) {
-        $_SESSION['flash_error'] = 'Choose between 1 and 10 slots.';
+    $maxAllowed = (int)$play['courts_used'] * 4;
+    if ($slots < 1 || $slots > $maxAllowed) {
+        $_SESSION['flash_error'] = "Choose between 1 and $maxAllowed slots.";
     } elseif ($existing && $existing['status'] === 'joined') {
         $_SESSION['flash_error'] = 'You have already joined this game.';
     } else {

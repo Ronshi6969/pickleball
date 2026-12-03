@@ -261,7 +261,7 @@ unset($_SESSION['flash_success'], $_SESSION['flash_error']);
                     <div class="mb-2">
                       <label for="slots-<?php echo $playId; ?>" class="form-label small fw-semibold mb-1">Slots</label>
                       <select id="slots-<?php echo $playId; ?>" name="slots" class="form-select form-select-sm">
-                        <?php for ($i = 1; $i <= min($left, 10); $i++): ?>
+                        <?php for ($i = 1; $i <= $left; $i++): ?>
                           <option value="<?php echo $i; ?>"><?php echo $i; ?></option>
                         <?php endfor; ?>
                       </select>
