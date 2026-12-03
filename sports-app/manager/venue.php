@@ -17,7 +17,7 @@ if ($conn === false) {
 session_start();
 date_default_timezone_set('Asia/Manila');
 
-if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'manager') {
+if (!isset($_SESSION['user_id']) || (isset($_SESSION['role']) ? $_SESSION['role'] : '') !== 'manager') {
     header("Location: ../login.html");
     exit;
 }
@@ -27,7 +27,7 @@ $branches = [];
 $resAll = sqlsrv_query($conn, "SELECT * FROM venues WHERE manager_id = ? ORDER BY city, id", array($uid));
 while ($r = sqlsrv_fetch_array($resAll, SQLSRV_FETCH_ASSOC)) { $branches[] = $r; }
 
-$activeId = (int)($_SESSION['manager_branch_id'] ?? 0);
+$activeId = (isset($_SESSION['manager_branch_id']) ? (int)$_SESSION['manager_branch_id'] : 0);
 $venue = null;
 foreach ($branches as $b) { if ((int)$b['id'] === $activeId) { $venue = $b; break; } }
 if (!$venue && !empty($branches)) { $venue = $branches[0]; }
@@ -36,8 +36,8 @@ $vid = (int)$venue['id'];
 
 $branchImg = (!empty($venue['photo']) && file_exists('../' . $venue['photo'])) ? ('../' . $venue['photo']) : '../assets/img/branch-default.jpg';
 
-$flashOk = $_SESSION['flash_success'] ?? '';
-$flashErr = $_SESSION['flash_error'] ?? '';
+$flashOk = (isset($_SESSION['flash_success']) ? $_SESSION['flash_success'] : '');
+$flashErr = (isset($_SESSION['flash_error']) ? $_SESSION['flash_error'] : '');
 unset($_SESSION['flash_success'], $_SESSION['flash_error']);
 ?>
 <!DOCTYPE html>
@@ -88,13 +88,14 @@ unset($_SESSION['flash_success'], $_SESSION['flash_error']);
     <form method="POST" action="switch_branch.php" class="d-flex align-items-center gap-2">
       <input type="hidden" name="return_to" value="venue.php">
       <label for="switch_branch_id" class="small fw-semibold text-muted mb-0">Branch:</label>
-      <select id="switch_branch_id" name="switch_branch_id" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+      <select id="switch_branch_id" name="switch_branch_id" class="form-select form-select-sm" style="width:auto;">
         <?php foreach ($branches as $b): ?>
           <option value="<?php echo (int)$b['id']; ?>" <?php echo (int)$b['id'] === $vid ? 'selected' : ''; ?>>
             <?php echo htmlspecialchars($b['city'] . ' - ' . $b['name']); ?>
           </option>
         <?php endforeach; ?>
       </select>
+      <button type="submit" class="btn btn-sm btn-green">Go</button>
     </form>
   </div>
 </div>
@@ -143,14 +144,14 @@ unset($_SESSION['flash_success'], $_SESSION['flash_error']);
         </tr>
         <tr>
           <td><label for="description">Description</label></td>
-          <td><textarea id="description" name="description" class="form-control" rows="3"><?php echo htmlspecialchars($venue['description'] ?? ''); ?></textarea></td>
+          <td><textarea id="description" name="description" class="form-control" rows="3"><?php echo htmlspecialchars(isset($venue['description']) ? $venue['description'] : ''); ?></textarea></td>
         </tr>
         <tr>
           <td><label for="open">Opens At</label></td>
           <td>
             <select id="open" name="open" class="form-select">
               <?php for ($h = 0; $h <= 23; $h++): ?>
-                <option value="<?php echo $h; ?>" <?php echo $h === (int)$venue['opening_hour'] ? 'selected' : ''; ?>><?php echo date('g:i A', mktime($h, 0, 0, 1, 1, 2000)); ?></option>
+                <option value="<?php echo $h; ?>" <?php echo $h === (int)$venue['opening_hour'] ? 'selected' : ''; ?>><?php echo date('g:i A', strtotime($h . ':00')); ?></option>
               <?php endfor; ?>
             </select>
           </td>
@@ -160,7 +161,7 @@ unset($_SESSION['flash_success'], $_SESSION['flash_error']);
           <td>
             <select id="close" name="close" class="form-select">
               <?php for ($h = 1; $h <= 24; $h++): ?>
-                <option value="<?php echo $h; ?>" <?php echo $h === (int)$venue['closing_hour'] ? 'selected' : ''; ?>><?php echo $h === 24 ? '12:00 AM (Midnight)' : date('g:i A', mktime($h, 0, 0, 1, 1, 2000)); ?></option>
+                <option value="<?php echo $h; ?>" <?php echo $h === (int)$venue['closing_hour'] ? 'selected' : ''; ?>><?php echo $h === 24 ? '12:00 AM (Midnight)' : date('g:i A', strtotime($h . ':00')); ?></option>
               <?php endfor; ?>
             </select>
           </td>
@@ -193,7 +194,7 @@ unset($_SESSION['flash_success'], $_SESSION['flash_error']);
           <td>
             <select id="new-open" name="open" class="form-select">
               <?php for ($h = 0; $h <= 23; $h++): ?>
-                <option value="<?php echo $h; ?>" <?php echo $h === 6 ? 'selected' : ''; ?>><?php echo date('g:i A', mktime($h, 0, 0, 1, 1, 2000)); ?></option>
+                <option value="<?php echo $h; ?>" <?php echo $h === 6 ? 'selected' : ''; ?>><?php echo date('g:i A', strtotime($h . ':00')); ?></option>
               <?php endfor; ?>
             </select>
           </td>
@@ -203,7 +204,7 @@ unset($_SESSION['flash_success'], $_SESSION['flash_error']);
           <td>
             <select id="new-close" name="close" class="form-select">
               <?php for ($h = 1; $h <= 24; $h++): ?>
-                <option value="<?php echo $h; ?>" <?php echo $h === 22 ? 'selected' : ''; ?>><?php echo $h === 24 ? '12:00 AM (Midnight)' : date('g:i A', mktime($h, 0, 0, 1, 1, 2000)); ?></option>
+                <option value="<?php echo $h; ?>" <?php echo $h === 22 ? 'selected' : ''; ?>><?php echo $h === 24 ? '12:00 AM (Midnight)' : date('g:i A', strtotime($h . ':00')); ?></option>
               <?php endfor; ?>
             </select>
           </td>

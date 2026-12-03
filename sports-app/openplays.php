@@ -18,9 +18,9 @@ session_start();
 date_default_timezone_set('Asia/Manila');
 
 $loggedIn = isset($_SESSION['user_id']);
-$userRole = $_SESSION['role'] ?? '';
+$userRole = (isset($_SESSION['role']) ? $_SESSION['role'] : '');
 $isPlayer = $loggedIn && $userRole === 'player';
-$uid = (int)($_SESSION['user_id'] ?? 0);
+$uid = (isset($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0);
 
 $resSport = sqlsrv_query($conn, "SELECT TOP 1 id FROM sports WHERE name = 'Pickleball'");
 $rowSport = sqlsrv_fetch_array($resSport, SQLSRV_FETCH_ASSOC);
@@ -29,8 +29,8 @@ $pid = $rowSport ? (int)$rowSport['id'] : 1;
 $today = date('Y-m-d');
 $nowTime = date('H:i:s');
 $nowFull = date('Y-m-d H:i:s');
-$filterDate = trim($_GET['date'] ?? '');
-$filterVenue = (int)($_GET['venue'] ?? 0);
+$filterDate = (isset($_GET['date']) ? trim($_GET['date']) : '');
+$filterVenue = (isset($_GET['venue']) ? (int)$_GET['venue'] : 0);
 
 $resBranches = sqlsrv_query($conn, "SELECT id, name, city FROM venues ORDER BY city");
 $branches = [];
@@ -61,8 +61,8 @@ while ($p = sqlsrv_fetch_array($resPlays, SQLSRV_FETCH_ASSOC)) {
     $groups[$p['play_date']][] = $p;
 }
 
-$flashOk = $_SESSION['flash_success'] ?? '';
-$flashErr = $_SESSION['flash_error'] ?? '';
+$flashOk = (isset($_SESSION['flash_success']) ? $_SESSION['flash_success'] : '');
+$flashErr = (isset($_SESSION['flash_error']) ? $_SESSION['flash_error'] : '');
 unset($_SESSION['flash_success'], $_SESSION['flash_error']);
 ?>
 <!DOCTYPE html>

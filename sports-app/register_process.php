@@ -17,22 +17,22 @@ if ($conn === false) {
 session_start();
 date_default_timezone_set('Asia/Manila');
 
-$name  = trim($_POST['name'] ?? '');
-$email = trim($_POST['email'] ?? '');
-$pass  = $_POST['password'] ?? '';
-$pass2 = $_POST['password2'] ?? '';
-$skill = $_POST['skill'] ?? 'beginner';
+$name  = isset($_POST['name']) ? trim($_POST['name']) : '';
+$email = isset($_POST['email']) ? trim($_POST['email']) : '';
+$pass  = isset($_POST['password']) ? $_POST['password'] : '';
+$pass2 = isset($_POST['password2']) ? $_POST['password2'] : '';
+$skill = isset($_POST['skill']) ? $_POST['skill'] : 'beginner';
 
 $error = '';
 if ($name === '' || strlen($name) > 100) {
     $error = 'Full name is required (max 100 characters).';
-} elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+} elseif ($email === '') {
     $error = 'Enter a valid email address.';
 } elseif (strlen($pass) < 8) {
     $error = 'Password must be at least 8 characters.';
 } elseif ($pass !== $pass2) {
     $error = 'Passwords do not match.';
-} elseif (!in_array($skill, ['beginner', 'intermediate', 'advanced'], true)) {
+} elseif (!in_array($skill, ['beginner', 'intermediate', 'advanced'])) {
     $error = 'Choose a valid skill level.';
 }
 

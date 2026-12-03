@@ -18,13 +18,13 @@ session_start();
 date_default_timezone_set('Asia/Manila');
 
 $loggedIn = isset($_SESSION['user_id']);
-$userRole = $_SESSION['role'] ?? '';
+$userRole = (isset($_SESSION['role']) ? $_SESSION['role'] : '');
 
 $resSport = sqlsrv_query($conn, "SELECT TOP 1 id FROM sports WHERE name = 'Pickleball'");
 $rowSport = sqlsrv_fetch_array($resSport, SQLSRV_FETCH_ASSOC);
 $pid = $rowSport ? (int)$rowSport['id'] : 1;
 
-$id = (int)($_GET['id'] ?? 0);
+$id = (isset($_GET['id']) ? (int)$_GET['id'] : 0);
 $sqlCourt = "SELECT c.id, c.name, c.hourly_rate, v.name AS venue_name, v.address, v.city, v.photo, v.description, v.opening_hour, v.closing_hour
              FROM courts c
              JOIN venues v ON v.id = c.venue_id
@@ -38,8 +38,8 @@ if (!$court) {
 }
 
 $today = date('Y-m-d');
-$date = $_GET['date'] ?? $today;
-if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || $date < $today) {
+$date = (isset($_GET['date']) ? $_GET['date'] : $today);
+if (strlen($date) !== 10 || !strtotime($date) || $date < $today) {
     $date = $today;
 }
 
@@ -64,7 +64,7 @@ for ($h = $openHour; $h < $closeHour; $h++) {
     $status = 'Open';
     if ($date < $today || ($date === $today && $h <= $nowHour)) {
         $status = 'Past';
-    } elseif (in_array($h, $booked, true)) {
+    } elseif (in_array($h, $booked)) {
         $status = 'Booked';
     } else {
         foreach ($blocks as $bl) {
@@ -77,11 +77,11 @@ for ($h = $openHour; $h < $closeHour; $h++) {
     $slots[$h] = $status;
 }
 
-$hasOpen = in_array('Open', $slots, true);
-$firstOpen = $hasOpen ? array_search('Open', $slots, true) : $openHour;
+$hasOpen = in_array('Open', $slots);
+$firstOpen = $hasOpen ? array_search('Open', $slots) : $openHour;
 $imgSrc = (!empty($court['photo']) && file_exists($court['photo'])) ? $court['photo'] : 'assets/img/branch-default.jpg';
 
-$flashErr = $_SESSION['flash_error'] ?? '';
+$flashErr = (isset($_SESSION['flash_error']) ? $_SESSION['flash_error'] : '');
 unset($_SESSION['flash_error']);
 ?>
 <!DOCTYPE html>
@@ -148,7 +148,7 @@ unset($_SESSION['flash_error']);
             <p class="small text-secondary"><?php echo htmlspecialchars($court['description']); ?></p>
           <?php endif; ?>
           <p class="small text-muted mb-0">
-            Branch Hours: <?php echo date('g:i A', mktime($openHour, 0, 0, 1, 1, 2000)); ?> to <?php echo ($closeHour === 24) ? '12:00 AM' : date('g:i A', mktime($closeHour, 0, 0, 1, 1, 2000)); ?>
+            Branch Hours: <?php echo date('g:i A', strtotime($openHour . ':00')); ?> to <?php echo ($closeHour === 24) ? '12:00 AM' : date('g:i A', strtotime($closeHour . ':00')); ?>
           </p>
         </div>
       </div>
@@ -163,7 +163,7 @@ unset($_SESSION['flash_error']);
           <input type="hidden" name="id" value="<?php echo (int)$court['id']; ?>">
           <div class="col-12 col-sm-7">
             <label for="book-date" class="form-label fw-semibold">Select Date</label>
-            <input type="date" id="book-date" name="date" class="form-control" min="<?php echo $today; ?>" value="<?php echo htmlspecialchars($date); ?>" onchange="this.form.submit()">
+            <input type="date" id="book-date" name="date" class="form-control" min="<?php echo $today; ?>" value="<?php echo htmlspecialchars($date); ?>">
           </div>
           <div class="col-auto">
             <button type="submit" class="btn btn-outline-green">Check Availability</button>
@@ -180,8 +180,8 @@ unset($_SESSION['flash_error']);
             </tr>
             <?php foreach ($slots as $h => $status): ?>
               <?php
-              $startLbl = date('g:i A', mktime($h, 0, 0, 1, 1, 2000));
-              $endLbl = ($h + 1 === 24) ? '12:00 AM' : date('g:i A', mktime($h + 1, 0, 0, 1, 1, 2000));
+              $startLbl = date('g:i A', strtotime($h . ':00'));
+              $endLbl = ($h + 1 === 24) ? '12:00 AM' : date('g:i A', strtotime(($h + 1) . ':00'));
               ?>
               <tr>
                 <td><?php echo $startLbl . ' - ' . $endLbl; ?></td>
@@ -217,8 +217,8 @@ unset($_SESSION['flash_error']);
                 <label for="start_hour" class="form-label fw-semibold">Start Time</label>
                 <select name="start_hour" id="start_hour" class="form-select">
                   <?php for ($h = $openHour; $h < $closeHour; $h++): ?>
-                    <?php if (($slots[$h] ?? '') === 'Open'): ?>
-                      <option value="<?php echo $h; ?>" <?php echo $h === $firstOpen ? 'selected' : ''; ?>><?php echo date('g:i A', mktime($h, 0, 0, 1, 1, 2000)); ?></option>
+                    <?php if ((isset($slots[$h]) ? $slots[$h] : '') === 'Open'): ?>
+                      <option value="<?php echo $h; ?>" <?php echo $h === $firstOpen ? 'selected' : ''; ?>><?php echo date('g:i A', strtotime($h . ':00')); ?></option>
                     <?php endif; ?>
                   <?php endfor; ?>
                 </select>
@@ -227,7 +227,7 @@ unset($_SESSION['flash_error']);
                 <label for="end_hour" class="form-label fw-semibold">End Time</label>
                 <select name="end_hour" id="end_hour" class="form-select">
                   <?php for ($h = $firstOpen + 1; $h <= $closeHour; $h++): ?>
-                    <option value="<?php echo $h; ?>" <?php echo $h === ($firstOpen + 1) ? 'selected' : ''; ?>><?php echo ($h === 24) ? '12:00 AM (Midnight)' : date('g:i A', mktime($h, 0, 0, 1, 1, 2000)); ?></option>
+                    <option value="<?php echo $h; ?>" <?php echo $h === ($firstOpen + 1) ? 'selected' : ''; ?>><?php echo ($h === 24) ? '12:00 AM (Midnight)' : date('g:i A', strtotime($h . ':00')); ?></option>
                   <?php endfor; ?>
                 </select>
               </div>

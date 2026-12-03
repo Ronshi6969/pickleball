@@ -17,15 +17,15 @@ if ($conn === false) {
 session_start();
 date_default_timezone_set('Asia/Manila');
 
-if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'player') {
+if (!isset($_SESSION['user_id']) || (isset($_SESSION['role']) ? $_SESSION['role'] : '') !== 'player') {
     header("Location: login.html");
     exit;
 }
 
-$courtId = (int)($_POST['court_id'] ?? 0);
-$date = trim($_POST['date'] ?? '');
-$start = (int)($_POST['start_hour'] ?? -1);
-$end = (int)($_POST['end_hour'] ?? -1);
+$courtId = (isset($_POST['court_id']) ? (int)$_POST['court_id'] : 0);
+$date = (isset($_POST['date']) ? trim($_POST['date']) : '');
+$start = (isset($_POST['start_hour']) ? (int)$_POST['start_hour'] : -1);
+$end = (isset($_POST['end_hour']) ? (int)$_POST['end_hour'] : -1);
 $uid = (int)$_SESSION['user_id'];
 $today = date('Y-m-d');
 $nowHour = (int)date('G');
@@ -36,7 +36,7 @@ $sqlCourt = "SELECT c.id, c.hourly_rate, v.opening_hour, v.closing_hour
 $resCourt = sqlsrv_query($conn, $sqlCourt, array($courtId));
 $court = sqlsrv_fetch_array($resCourt, SQLSRV_FETCH_ASSOC);
 
-if (!$court || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || $date < $today || $start >= $end || $start < (int)$court['opening_hour'] || $end > (int)$court['closing_hour']) {
+if (!$court || strlen($date) !== 10 || !strtotime($date) || $date < $today || $start >= $end || $start < (int)$court['opening_hour'] || $end > (int)$court['closing_hour']) {
     $_SESSION['flash_error'] = 'Choose valid date and hours within branch opening times.';
     header("Location: court.php?id=" . $courtId . "&date=" . urlencode($date));
     exit;
@@ -51,7 +51,7 @@ $resBl = sqlsrv_query($conn, "SELECT start_hour, end_hour FROM court_blocks WHER
 while ($r = sqlsrv_fetch_array($resBl, SQLSRV_FETCH_ASSOC)) { $blocks[] = $r; }
 
 for ($h = $start; $h < $end; $h++) {
-    if (($date === $today && $h <= $nowHour) || in_array($h, $booked, true)) {
+    if (($date === $today && $h <= $nowHour) || in_array($h, $booked)) {
         $_SESSION['flash_error'] = 'One of those hours is no longer open. Please pick another time.';
         header("Location: court.php?id=" . $courtId . "&date=" . urlencode($date));
         exit;
@@ -66,7 +66,7 @@ for ($h = $start; $h < $end; $h++) {
 }
 
 $total = (float)$court['hourly_rate'] * ($end - $start);
-$ref = 'BK-' . strtoupper(substr(md5(uniqid((string)$uid, true)), 0, 8));
+$ref = 'BK-' . rand(100000, 999999);
 
 $sqlIns = "INSERT INTO bookings (reference, user_id, court_id, booking_date, start_hour, end_hour, total_price)
            VALUES (?, ?, ?, ?, ?, ?, ?)";

@@ -17,7 +17,7 @@ if ($conn === false) {
 session_start();
 date_default_timezone_set('Asia/Manila');
 
-if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'manager') {
+if (!isset($_SESSION['user_id']) || (isset($_SESSION['role']) ? $_SESSION['role'] : '') !== 'manager') {
     header("Location: ../login.html");
     exit;
 }
@@ -31,7 +31,7 @@ $branches = [];
 $resAll = sqlsrv_query($conn, "SELECT * FROM venues WHERE manager_id = ? ORDER BY city, id", array($uid));
 while ($r = sqlsrv_fetch_array($resAll, SQLSRV_FETCH_ASSOC)) { $branches[] = $r; }
 
-$activeId = (int)($_SESSION['manager_branch_id'] ?? 0);
+$activeId = (isset($_SESSION['manager_branch_id']) ? (int)$_SESSION['manager_branch_id'] : 0);
 $venue = null;
 foreach ($branches as $b) { if ((int)$b['id'] === $activeId) { $venue = $b; break; } }
 if (!$venue && !empty($branches)) { $venue = $branches[0]; }
@@ -39,8 +39,8 @@ $_SESSION['manager_branch_id'] = (int)$venue['id'];
 $vid = (int)$venue['id'];
 
 $today = date('Y-m-d');
-$editId = (int)($_GET['edit'] ?? 0);
-$rosterId = (int)($_GET['roster'] ?? 0);
+$editId = (isset($_GET['edit']) ? (int)$_GET['edit'] : 0);
+$rosterId = (isset($_GET['roster']) ? (int)$_GET['roster'] : 0);
 
 $editing = null;
 if ($editId > 0) {
@@ -65,8 +65,8 @@ $sqlPlays = "SELECT o.*, COALESCE((SELECT SUM(r.slots) FROM open_play_registrati
 $resPlays = sqlsrv_query($conn, $sqlPlays, array($vid, $pid));
 while ($r = sqlsrv_fetch_array($resPlays, SQLSRV_FETCH_ASSOC)) { $plays[] = $r; }
 
-$flashOk = $_SESSION['flash_success'] ?? '';
-$flashErr = $_SESSION['flash_error'] ?? '';
+$flashOk = (isset($_SESSION['flash_success']) ? $_SESSION['flash_success'] : '');
+$flashErr = (isset($_SESSION['flash_error']) ? $_SESSION['flash_error'] : '');
 unset($_SESSION['flash_success'], $_SESSION['flash_error']);
 ?>
 <!DOCTYPE html>
@@ -117,13 +117,14 @@ unset($_SESSION['flash_success'], $_SESSION['flash_error']);
     <form method="POST" action="switch_branch.php" class="d-flex align-items-center gap-2">
       <input type="hidden" name="return_to" value="openplays.php">
       <label for="switch_branch_id" class="small fw-semibold text-muted mb-0">Branch:</label>
-      <select id="switch_branch_id" name="switch_branch_id" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+      <select id="switch_branch_id" name="switch_branch_id" class="form-select form-select-sm" style="width:auto;">
         <?php foreach ($branches as $b): ?>
           <option value="<?php echo (int)$b['id']; ?>" <?php echo (int)$b['id'] === $vid ? 'selected' : ''; ?>>
             <?php echo htmlspecialchars($b['city'] . ' - ' . $b['name']); ?>
           </option>
         <?php endforeach; ?>
       </select>
+      <button type="submit" class="btn btn-sm btn-green">Go</button>
     </form>
   </div>
 </div>
@@ -146,13 +147,13 @@ unset($_SESSION['flash_success'], $_SESSION['flash_error']);
 
       <div class="mb-3">
         <label for="title" class="form-label fw-semibold">Title</label>
-        <input type="text" id="title" name="title" class="form-control" maxlength="120" value="<?php echo htmlspecialchars($editing['title'] ?? ''); ?>" required>
+        <input type="text" id="title" name="title" class="form-control" maxlength="120" value="<?php echo htmlspecialchars(isset($editing['title']) ? $editing['title'] : ''); ?>" required>
       </div>
 
       <div class="row g-3 mb-3">
         <div class="col-12 col-md-4">
           <label for="play_date" class="form-label fw-semibold">Date</label>
-          <input type="date" id="play_date" name="play_date" class="form-control" min="<?php echo $editing ? '' : $today; ?>" value="<?php echo htmlspecialchars($editing['play_date'] ?? $today); ?>" required>
+          <input type="date" id="play_date" name="play_date" class="form-control" min="<?php echo $editing ? '' : $today; ?>" value="<?php echo htmlspecialchars(isset($editing['play_date']) ? $editing['play_date'] : $today); ?>" required>
         </div>
         <div class="col-6 col-md-4">
           <label for="start_time" class="form-label fw-semibold">Starts</label>
@@ -167,7 +168,7 @@ unset($_SESSION['flash_success'], $_SESSION['flash_error']);
       <div class="row g-3 mb-3">
         <div class="col-12 col-md-3">
           <label for="skill_level" class="form-label fw-semibold">Skill Level</label>
-          <?php $sk = $editing['skill_level'] ?? 'all'; ?>
+          <?php $sk = (isset($editing['skill_level']) ? $editing['skill_level'] : 'all'); ?>
           <select id="skill_level" name="skill_level" class="form-select">
             <option value="all" <?php echo $sk === 'all' ? 'selected' : ''; ?>>All levels</option>
             <option value="beginner" <?php echo $sk === 'beginner' ? 'selected' : ''; ?>>Beginner</option>
@@ -177,21 +178,21 @@ unset($_SESSION['flash_success'], $_SESSION['flash_error']);
         </div>
         <div class="col-4 col-md-3">
           <label for="courts_used" class="form-label fw-semibold">Courts Used</label>
-          <input type="number" id="courts_used" name="courts_used" class="form-control" min="1" value="<?php echo htmlspecialchars($editing['courts_used'] ?? 1); ?>" required>
+          <input type="number" id="courts_used" name="courts_used" class="form-control" min="1" value="<?php echo htmlspecialchars(isset($editing['courts_used']) ? $editing['courts_used'] : 1); ?>" required>
         </div>
         <div class="col-4 col-md-3">
           <label for="max_slots" class="form-label fw-semibold">Total Slots</label>
-          <input type="number" id="max_slots" name="max_slots" class="form-control" min="1" value="<?php echo htmlspecialchars($editing['max_slots'] ?? 20); ?>" required>
+          <input type="number" id="max_slots" name="max_slots" class="form-control" min="1" value="<?php echo htmlspecialchars(isset($editing['max_slots']) ? $editing['max_slots'] : 20); ?>" required>
         </div>
         <div class="col-4 col-md-3">
           <label for="price" class="form-label fw-semibold">Price per Slot (&#8369;)</label>
-          <input type="number" id="price" name="price" class="form-control" min="0" step="0.01" value="<?php echo htmlspecialchars($editing['price'] ?? ''); ?>" required>
+          <input type="number" id="price" name="price" class="form-control" min="0" step="0.01" value="<?php echo htmlspecialchars(isset($editing['price']) ? $editing['price'] : ''); ?>" required>
         </div>
       </div>
 
       <div class="mb-3">
         <label for="description" class="form-label fw-semibold">Description (optional)</label>
-        <textarea id="description" name="description" class="form-control" rows="2"><?php echo htmlspecialchars($editing['description'] ?? ''); ?></textarea>
+        <textarea id="description" name="description" class="form-control" rows="2"><?php echo htmlspecialchars(isset($editing['description']) ? $editing['description'] : ''); ?></textarea>
       </div>
 
       <div class="d-flex gap-2">

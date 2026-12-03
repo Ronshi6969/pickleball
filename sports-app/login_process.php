@@ -17,9 +17,9 @@ if ($conn === false) {
 session_start();
 date_default_timezone_set('Asia/Manila');
 
-$email = trim($_POST['email'] ?? '');
-$pass = $_POST['password'] ?? '';
-$loginRole = $_POST['login_role'] ?? 'player';
+$email = (isset($_POST['email']) ? trim($_POST['email']) : '');
+$pass = (isset($_POST['password']) ? $_POST['password'] : '');
+$loginRole = (isset($_POST['login_role']) ? $_POST['login_role'] : 'player');
 
 $sql = "SELECT id, name, email, password_hash, role FROM users WHERE email = ?";
 $result = sqlsrv_query($conn, $sql, array($email));

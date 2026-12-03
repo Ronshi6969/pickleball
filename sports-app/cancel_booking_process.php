@@ -17,13 +17,13 @@ if ($conn === false) {
 session_start();
 date_default_timezone_set('Asia/Manila');
 
-if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'player') {
+if (!isset($_SESSION['user_id']) || (isset($_SESSION['role']) ? $_SESSION['role'] : '') !== 'player') {
     header("Location: login.html");
     exit;
 }
 
 $uid = (int)$_SESSION['user_id'];
-$bid = (int)($_POST['booking_id'] ?? 0);
+$bid = (isset($_POST['booking_id']) ? (int)$_POST['booking_id'] : 0);
 
 $sqlB = "SELECT b.*, c.name AS court_name, v.name AS venue_name
          FROM bookings b
@@ -33,8 +33,8 @@ $sqlB = "SELECT b.*, c.name AS court_name, v.name AS venue_name
 $resB = sqlsrv_query($conn, $sqlB, array($bid, $uid));
 $b = sqlsrv_fetch_array($resB, SQLSRV_FETCH_ASSOC);
 
-$startsAt = $b ? ($b['booking_date'] . sprintf(' %02d:00:00', (int)$b['start_hour'])) : '';
-if (!$b || $startsAt <= date('Y-m-d H:i:s')) {
+$startsAt = $b ? strtotime($b['booking_date'] . ' ' . $b['start_hour'] . ':00') : 0;
+if (!$b || $startsAt <= time()) {
     $_SESSION['flash_error'] = 'This booking cannot be cancelled.';
 } else {
     sqlsrv_query($conn, "DELETE FROM booking_slots WHERE booking_id = ?", array($bid));

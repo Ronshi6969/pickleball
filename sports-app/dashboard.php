@@ -17,7 +17,7 @@ if ($conn === false) {
 session_start();
 date_default_timezone_set('Asia/Manila');
 
-if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'player') {
+if (!isset($_SESSION['user_id']) || (isset($_SESSION['role']) ? $_SESSION['role'] : '') !== 'player') {
     header("Location: login.html");
     exit;
 }
@@ -26,9 +26,8 @@ $uid = (int)$_SESSION['user_id'];
 $resUser = sqlsrv_query($conn, "SELECT id, name, email, avatar, skill_level FROM users WHERE id = ?", array($uid));
 $user = sqlsrv_fetch_array($resUser, SQLSRV_FETCH_ASSOC);
 
-$tab = (($_GET['tab'] ?? 'upcoming') === 'history') ? 'history' : 'upcoming';
+$tab = ((isset($_GET['tab']) ? $_GET['tab'] : 'upcoming') === 'history') ? 'history' : 'upcoming';
 $today = date('Y-m-d');
-$now = date('Y-m-d H:i:s');
 
 $sqlBookings = "SELECT b.id, b.reference, b.booking_date, b.start_hour, b.end_hour, b.total_price, b.status,
                        c.name AS court_name, v.name AS venue_name
@@ -64,8 +63,8 @@ while ($r = sqlsrv_fetch_array($resPlay, SQLSRV_FETCH_ASSOC)) {
     $plays[] = $r;
 }
 
-$flashOk = $_SESSION['flash_success'] ?? '';
-$flashErr = $_SESSION['flash_error'] ?? '';
+$flashOk = (isset($_SESSION['flash_success']) ? $_SESSION['flash_success'] : '');
+$flashErr = (isset($_SESSION['flash_error']) ? $_SESSION['flash_error'] : '');
 unset($_SESSION['flash_success'], $_SESSION['flash_error']);
 ?>
 <!DOCTYPE html>
@@ -148,10 +147,10 @@ unset($_SESSION['flash_success'], $_SESSION['flash_error']);
     <?php foreach ($bookings as $b): ?>
       <?php
       $bid = (int)$b['id'];
-      $startsAt = $b['booking_date'] . sprintf(' %02d:00:00', (int)$b['start_hour']);
-      $cancellable = ($b['status'] === 'confirmed' && $startsAt > $now);
-      $startStr = date('g:i A', mktime((int)$b['start_hour'], 0, 0, 1, 1, 2000));
-      $endStr = ((int)$b['end_hour'] === 24) ? '12:00 AM' : date('g:i A', mktime((int)$b['end_hour'], 0, 0, 1, 1, 2000));
+      $startsAt = strtotime($b['booking_date'] . ' ' . $b['start_hour'] . ':00');
+      $cancellable = ($b['status'] === 'confirmed' && $startsAt > time());
+      $startStr = date('g:i A', strtotime($b['start_hour'] . ':00'));
+      $endStr = ((int)$b['end_hour'] === 24) ? '12:00 AM' : date('g:i A', strtotime($b['end_hour'] . ':00'));
       ?>
       <div class="card mb-3">
         <div class="card-body d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">

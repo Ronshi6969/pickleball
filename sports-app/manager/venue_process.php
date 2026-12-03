@@ -17,13 +17,13 @@ if ($conn === false) {
 session_start();
 date_default_timezone_set('Asia/Manila');
 
-if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'manager') {
+if (!isset($_SESSION['user_id']) || (isset($_SESSION['role']) ? $_SESSION['role'] : '') !== 'manager') {
     header("Location: ../login.html");
     exit;
 }
 
 $uid = (int)$_SESSION['user_id'];
-$vid = (int)($_SESSION['manager_branch_id'] ?? 0);
+$vid = (isset($_SESSION['manager_branch_id']) ? (int)$_SESSION['manager_branch_id'] : 0);
 $resV = sqlsrv_query($conn, "SELECT TOP 1 * FROM venues WHERE id = ? AND manager_id = ?", array($vid, $uid));
 $venue = sqlsrv_fetch_array($resV, SQLSRV_FETCH_ASSOC);
 if (!$venue) {
@@ -32,25 +32,21 @@ if (!$venue) {
 }
 $vid = (int)$venue['id'];
 
-$action = $_POST['action'] ?? 'update';
+$action = (isset($_POST['action']) ? $_POST['action'] : 'update');
 
 if ($action === 'delete_photo') {
-    $oldPhoto = $venue['photo'] ?? '';
     sqlsrv_query($conn, "UPDATE venues SET photo = NULL WHERE id = ?", array($vid));
-    if ($oldPhoto !== '' && strpos($oldPhoto, 'uploads/venues/') === 0 && file_exists('../' . $oldPhoto)) {
-        @unlink('../' . $oldPhoto);
-    }
     $_SESSION['flash_success'] = 'Branch photo deleted.';
     header("Location: venue.php");
     exit;
 }
 
-$name = trim($_POST['name'] ?? '');
-$address = trim($_POST['address'] ?? '');
-$city = trim($_POST['city'] ?? '');
-$desc = trim($_POST['description'] ?? '');
-$open = (int)($_POST['open'] ?? 6);
-$close = (int)($_POST['close'] ?? 22);
+$name = (isset($_POST['name']) ? trim($_POST['name']) : '');
+$address = (isset($_POST['address']) ? trim($_POST['address']) : '');
+$city = (isset($_POST['city']) ? trim($_POST['city']) : '');
+$desc = (isset($_POST['description']) ? trim($_POST['description']) : '');
+$open = (isset($_POST['open']) ? (int)$_POST['open'] : 6);
+$close = (isset($_POST['close']) ? (int)$_POST['close'] : 22);
 
 if ($name === '' || $address === '' || $city === '' || $open < 0 || $open > 23 || $close < 1 || $close > 24 || $close <= $open) {
     $_SESSION['flash_error'] = 'Enter a valid branch name, address, location, and opening hours.';
@@ -71,9 +67,6 @@ if ($action === 'create') {
 $photoPath = $venue['photo'];
 if (isset($_FILES['photo']) && $_FILES['photo']['error'] === UPLOAD_ERR_OK) {
     $destination = "../uploads/venues/";
-    if (!is_dir($destination)) {
-        mkdir($destination, 0775, true);
-    }
     $filename = time() . "_" . basename($_FILES['photo']['name']);
     $targetfilepath = $destination . $filename;
     $allowfile = array('jpg', 'jpeg', 'png', 'gif');

@@ -17,7 +17,7 @@ if ($conn === false) {
 session_start();
 date_default_timezone_set('Asia/Manila');
 
-if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'manager') {
+if (!isset($_SESSION['user_id']) || (isset($_SESSION['role']) ? $_SESSION['role'] : '') !== 'manager') {
     header("Location: ../login.html");
     exit;
 }
@@ -33,7 +33,7 @@ while ($r = sqlsrv_fetch_array($resAll, SQLSRV_FETCH_ASSOC)) {
     $branches[] = $r;
 }
 
-$activeId = (int)($_SESSION['manager_branch_id'] ?? 0);
+$activeId = (isset($_SESSION['manager_branch_id']) ? (int)$_SESSION['manager_branch_id'] : 0);
 $venue = null;
 foreach ($branches as $b) {
     if ((int)$b['id'] === $activeId) {
@@ -55,8 +55,8 @@ $r4 = sqlsrv_fetch_array(sqlsrv_query($conn, "SELECT COALESCE(SUM(r.slots), 0) A
 
 $branchImg = (!empty($venue['photo']) && file_exists('../' . $venue['photo'])) ? ('../' . $venue['photo']) : '../assets/img/branch-default.jpg';
 
-$flashOk = $_SESSION['flash_success'] ?? '';
-$flashErr = $_SESSION['flash_error'] ?? '';
+$flashOk = (isset($_SESSION['flash_success']) ? $_SESSION['flash_success'] : '');
+$flashErr = (isset($_SESSION['flash_error']) ? $_SESSION['flash_error'] : '');
 unset($_SESSION['flash_success'], $_SESSION['flash_error']);
 ?>
 <!DOCTYPE html>
@@ -107,13 +107,14 @@ unset($_SESSION['flash_success'], $_SESSION['flash_error']);
     <form method="POST" action="switch_branch.php" class="d-flex align-items-center gap-2">
       <input type="hidden" name="return_to" value="index.php">
       <label for="switch_branch_id" class="small fw-semibold text-muted mb-0">Branch:</label>
-      <select id="switch_branch_id" name="switch_branch_id" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+      <select id="switch_branch_id" name="switch_branch_id" class="form-select form-select-sm" style="width:auto;">
         <?php foreach ($branches as $b): ?>
           <option value="<?php echo (int)$b['id']; ?>" <?php echo (int)$b['id'] === $vid ? 'selected' : ''; ?>>
             <?php echo htmlspecialchars($b['city'] . ' - ' . $b['name']); ?>
           </option>
         <?php endforeach; ?>
       </select>
+      <button type="submit" class="btn btn-sm btn-green">Go</button>
     </form>
   </div>
 </div>

@@ -17,13 +17,13 @@ if ($conn === false) {
 session_start();
 date_default_timezone_set('Asia/Manila');
 
-if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'manager') {
+if (!isset($_SESSION['user_id']) || (isset($_SESSION['role']) ? $_SESSION['role'] : '') !== 'manager') {
     header("Location: ../login.html");
     exit;
 }
 
 $uid = (int)$_SESSION['user_id'];
-$vid = (int)($_SESSION['manager_branch_id'] ?? 0);
+$vid = (isset($_SESSION['manager_branch_id']) ? (int)$_SESSION['manager_branch_id'] : 0);
 $resV = sqlsrv_query($conn, "SELECT TOP 1 id FROM venues WHERE id = ? AND manager_id = ?", array($vid, $uid));
 $rowV = sqlsrv_fetch_array($resV, SQLSRV_FETCH_ASSOC);
 if (!$rowV) {
@@ -33,7 +33,7 @@ if (!$rowV) {
 $vid = $rowV ? (int)$rowV['id'] : 0;
 
 $today = date('Y-m-d');
-$action = $_POST['action'] ?? '';
+$action = (isset($_POST['action']) ? $_POST['action'] : '');
 
 if ($action === 'add') {
     $courtIds = [];
@@ -42,14 +42,14 @@ if ($action === 'add') {
         $courtIds[] = (int)$r['id'];
     }
 
-    $courtPick = $_POST['court_id'] ?? '';
-    $date = trim($_POST['block_date'] ?? '');
-    $start = (int)($_POST['start_hour'] ?? -1);
-    $end = (int)($_POST['end_hour'] ?? -1);
-    $reason = trim($_POST['reason'] ?? '');
+    $courtPick = (isset($_POST['court_id']) ? $_POST['court_id'] : '');
+    $date = (isset($_POST['block_date']) ? trim($_POST['block_date']) : '');
+    $start = (isset($_POST['start_hour']) ? (int)$_POST['start_hour'] : -1);
+    $end = (isset($_POST['end_hour']) ? (int)$_POST['end_hour'] : -1);
+    $reason = (isset($_POST['reason']) ? trim($_POST['reason']) : '');
 
-    $targets = ($courtPick === 'all') ? $courtIds : (in_array((int)$courtPick, $courtIds, true) ? [(int)$courtPick] : []);
-    if (empty($targets) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || $date < $today || $start < 0 || $end > 24 || $end <= $start) {
+    $targets = ($courtPick === 'all') ? $courtIds : (in_array((int)$courtPick, $courtIds) ? [(int)$courtPick] : []);
+    if (empty($targets) || strlen($date) !== 10 || !strtotime($date) || $date < $today || $start < 0 || $end > 24 || $end <= $start) {
         $_SESSION['flash_error'] = 'Choose a valid court, date (today or later), and time range.';
         header("Location: blocks.php");
         exit;
@@ -60,7 +60,7 @@ if ($action === 'add') {
     }
     $_SESSION['flash_success'] = 'Hours blocked. Players can no longer book them.';
 } elseif ($action === 'delete') {
-    $bid = (int)($_POST['id'] ?? 0);
+    $bid = (isset($_POST['id']) ? (int)$_POST['id'] : 0);
     sqlsrv_query($conn, "DELETE cb FROM court_blocks AS cb JOIN courts AS c ON c.id = cb.court_id WHERE cb.id = ? AND c.venue_id = ?", array($bid, $vid));
     $_SESSION['flash_success'] = 'Block removed.';
 }

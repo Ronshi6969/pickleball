@@ -17,15 +17,15 @@ if ($conn === false) {
 session_start();
 date_default_timezone_set('Asia/Manila');
 
-if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'player') {
+if (!isset($_SESSION['user_id']) || (isset($_SESSION['role']) ? $_SESSION['role'] : '') !== 'player') {
     $_SESSION['flash_error'] = 'Please log in as a player to join an open play.';
     header("Location: login.html");
     exit;
 }
 
 $uid = (int)$_SESSION['user_id'];
-$action = $_POST['action'] ?? '';
-$playId = (int)($_POST['open_play_id'] ?? 0);
+$action = (isset($_POST['action']) ? $_POST['action'] : '');
+$playId = (isset($_POST['open_play_id']) ? (int)$_POST['open_play_id'] : 0);
 
 $resPlay = sqlsrv_query($conn, "SELECT * FROM open_plays WHERE id = ?", array($playId));
 $play = sqlsrv_fetch_array($resPlay, SQLSRV_FETCH_ASSOC);
@@ -47,7 +47,7 @@ $resEx = sqlsrv_query($conn, "SELECT id, status FROM open_play_registrations WHE
 $existing = sqlsrv_fetch_array($resEx, SQLSRV_FETCH_ASSOC);
 
 if ($action === 'join') {
-    $slots = (int)($_POST['slots'] ?? 0);
+    $slots = (isset($_POST['slots']) ? (int)$_POST['slots'] : 0);
     if ($slots < 1 || $slots > 10) {
         $_SESSION['flash_error'] = 'Choose between 1 and 10 slots.';
     } elseif ($existing && $existing['status'] === 'joined') {

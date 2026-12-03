@@ -17,13 +17,13 @@ if ($conn === false) {
 session_start();
 date_default_timezone_set('Asia/Manila');
 
-if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'manager') {
+if (!isset($_SESSION['user_id']) || (isset($_SESSION['role']) ? $_SESSION['role'] : '') !== 'manager') {
     header("Location: ../login.html");
     exit;
 }
 
 $uid = (int)$_SESSION['user_id'];
-$vid = (int)($_SESSION['manager_branch_id'] ?? 0);
+$vid = (isset($_SESSION['manager_branch_id']) ? (int)$_SESSION['manager_branch_id'] : 0);
 $resV = sqlsrv_query($conn, "SELECT TOP 1 id FROM venues WHERE id = ? AND manager_id = ?", array($vid, $uid));
 $rowV = sqlsrv_fetch_array($resV, SQLSRV_FETCH_ASSOC);
 if (!$rowV) {
@@ -36,12 +36,12 @@ $resSport = sqlsrv_query($conn, "SELECT TOP 1 id FROM sports WHERE name = 'Pickl
 $rowSport = sqlsrv_fetch_array($resSport, SQLSRV_FETCH_ASSOC);
 $pid = $rowSport ? (int)$rowSport['id'] : 1;
 
-$action = $_POST['action'] ?? '';
-$cid = (int)($_POST['id'] ?? 0);
+$action = (isset($_POST['action']) ? $_POST['action'] : '');
+$cid = (isset($_POST['id']) ? (int)$_POST['id'] : 0);
 
 if ($action === 'save') {
-    $cname = trim($_POST['name'] ?? '');
-    $rate = (float)($_POST['hourly_rate'] ?? 0);
+    $cname = (isset($_POST['name']) ? trim($_POST['name']) : '');
+    $rate = (isset($_POST['hourly_rate']) ? (float)$_POST['hourly_rate'] : 0);
 
     if ($cname === '' || strlen($cname) > 80 || $rate <= 0 || $rate > 100000) {
         $_SESSION['flash_error'] = 'Enter a valid court name and hourly rate greater than 0.';

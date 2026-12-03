@@ -17,14 +17,14 @@ if ($conn === false) {
 session_start();
 date_default_timezone_set('Asia/Manila');
 
-if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'player') {
+if (!isset($_SESSION['user_id']) || (isset($_SESSION['role']) ? $_SESSION['role'] : '') !== 'player') {
     header("Location: login.html");
     exit;
 }
 
 $uid = (int)$_SESSION['user_id'];
-$type = $_GET['type'] ?? '';
-$id = (int)($_GET['id'] ?? 0);
+$type = (isset($_GET['type']) ? $_GET['type'] : '');
+$id = (isset($_GET['id']) ? (int)$_GET['id'] : 0);
 
 if ($type === 'booking') {
     $sql = "SELECT b.reference, b.total_price AS amount, b.status, b.created_at, b.booking_date AS d,
@@ -54,7 +54,7 @@ if (!$r) {
 }
 
 $timeText = ($type === 'booking')
-    ? date('g:i A', mktime((int)$r['start_hour'], 0, 0, 1, 1, 2000)) . ' to ' . (((int)$r['end_hour'] === 24) ? '12:00 AM' : date('g:i A', mktime((int)$r['end_hour'], 0, 0, 1, 1, 2000)))
+    ? date('g:i A', strtotime($r['start_hour'] . ':00')) . ' to ' . (((int)$r['end_hour'] === 24) ? '12:00 AM' : date('g:i A', strtotime($r['end_hour'] . ':00')))
     : date('g:i A', strtotime($r['start_time'])) . ' to ' . date('g:i A', strtotime($r['end_time']));
 $issuedText = date('M j, Y g:i A', strtotime($r['created_at']));
 $statusText = ($type === 'openplay' && $r['status'] === 'cancelled') ? 'Left' : ucfirst($r['status']);

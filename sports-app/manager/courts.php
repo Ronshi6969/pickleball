@@ -17,7 +17,7 @@ if ($conn === false) {
 session_start();
 date_default_timezone_set('Asia/Manila');
 
-if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'manager') {
+if (!isset($_SESSION['user_id']) || (isset($_SESSION['role']) ? $_SESSION['role'] : '') !== 'manager') {
     header("Location: ../login.html");
     exit;
 }
@@ -31,14 +31,14 @@ $branches = [];
 $resAll = sqlsrv_query($conn, "SELECT * FROM venues WHERE manager_id = ? ORDER BY city, id", array($uid));
 while ($r = sqlsrv_fetch_array($resAll, SQLSRV_FETCH_ASSOC)) { $branches[] = $r; }
 
-$activeId = (int)($_SESSION['manager_branch_id'] ?? 0);
+$activeId = (isset($_SESSION['manager_branch_id']) ? (int)$_SESSION['manager_branch_id'] : 0);
 $venue = null;
 foreach ($branches as $b) { if ((int)$b['id'] === $activeId) { $venue = $b; break; } }
 if (!$venue && !empty($branches)) { $venue = $branches[0]; }
 $_SESSION['manager_branch_id'] = (int)$venue['id'];
 $vid = (int)$venue['id'];
 
-$editId = (int)($_GET['edit'] ?? 0);
+$editId = (isset($_GET['edit']) ? (int)$_GET['edit'] : 0);
 $editing = null;
 if ($editId > 0) {
     $resEd = sqlsrv_query($conn, "SELECT * FROM courts WHERE id = ? AND venue_id = ? AND sport_id = ?", array($editId, $vid, $pid));
@@ -49,8 +49,8 @@ $courts = [];
 $resList = sqlsrv_query($conn, "SELECT * FROM courts WHERE venue_id = ? AND sport_id = ? ORDER BY name", array($vid, $pid));
 while ($r = sqlsrv_fetch_array($resList, SQLSRV_FETCH_ASSOC)) { $courts[] = $r; }
 
-$flashOk = $_SESSION['flash_success'] ?? '';
-$flashErr = $_SESSION['flash_error'] ?? '';
+$flashOk = (isset($_SESSION['flash_success']) ? $_SESSION['flash_success'] : '');
+$flashErr = (isset($_SESSION['flash_error']) ? $_SESSION['flash_error'] : '');
 unset($_SESSION['flash_success'], $_SESSION['flash_error']);
 ?>
 <!DOCTYPE html>
@@ -101,13 +101,14 @@ unset($_SESSION['flash_success'], $_SESSION['flash_error']);
     <form method="POST" action="switch_branch.php" class="d-flex align-items-center gap-2">
       <input type="hidden" name="return_to" value="courts.php">
       <label for="switch_branch_id" class="small fw-semibold text-muted mb-0">Branch:</label>
-      <select id="switch_branch_id" name="switch_branch_id" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+      <select id="switch_branch_id" name="switch_branch_id" class="form-select form-select-sm" style="width:auto;">
         <?php foreach ($branches as $b): ?>
           <option value="<?php echo (int)$b['id']; ?>" <?php echo (int)$b['id'] === $vid ? 'selected' : ''; ?>>
             <?php echo htmlspecialchars($b['city'] . ' - ' . $b['name']); ?>
           </option>
         <?php endforeach; ?>
       </select>
+      <button type="submit" class="btn btn-sm btn-green">Go</button>
     </form>
   </div>
 </div>
@@ -129,11 +130,11 @@ unset($_SESSION['flash_success'], $_SESSION['flash_error']);
       <input type="hidden" name="id" value="<?php echo $editing ? (int)$editing['id'] : 0; ?>">
       <div class="col-12 col-md-5">
         <label for="name" class="form-label fw-semibold">Court Name</label>
-        <input type="text" id="name" name="name" class="form-control" value="<?php echo htmlspecialchars($editing['name'] ?? ''); ?>" placeholder="e.g. Court 1" required>
+        <input type="text" id="name" name="name" class="form-control" value="<?php echo htmlspecialchars(isset($editing['name']) ? $editing['name'] : ''); ?>" placeholder="e.g. Court 1" required>
       </div>
       <div class="col-12 col-md-4">
         <label for="hourly_rate" class="form-label fw-semibold">Rate per Hour (&#8369;)</label>
-        <input type="number" id="hourly_rate" name="hourly_rate" class="form-control" min="1" step="0.01" value="<?php echo htmlspecialchars($editing['hourly_rate'] ?? ''); ?>" required>
+        <input type="number" id="hourly_rate" name="hourly_rate" class="form-control" min="1" step="0.01" value="<?php echo htmlspecialchars(isset($editing['hourly_rate']) ? $editing['hourly_rate'] : ''); ?>" required>
       </div>
       <div class="col-auto d-flex gap-2">
         <button type="submit" class="btn btn-green"><?php echo $editing ? 'Save Changes' : 'Add Court'; ?></button>

@@ -18,13 +18,13 @@ session_start();
 date_default_timezone_set('Asia/Manila');
 
 $loggedIn = isset($_SESSION['user_id']);
-$userRole = $_SESSION['role'] ?? '';
+$userRole = (isset($_SESSION['role']) ? $_SESSION['role'] : '');
 
 $resSport = sqlsrv_query($conn, "SELECT TOP 1 id FROM sports WHERE name = 'Pickleball'");
 $rowSport = sqlsrv_fetch_array($resSport, SQLSRV_FETCH_ASSOC);
 $pid = $rowSport ? (int)$rowSport['id'] : 1;
 
-$location = trim($_GET['location'] ?? '');
+$location = (isset($_GET['location']) ? trim($_GET['location']) : '');
 
 $sqlLocs = "SELECT v.city, v.name, COUNT(c.id) AS court_count
             FROM venues v
@@ -103,18 +103,13 @@ while ($row = sqlsrv_fetch_array($resCourts, SQLSRV_FETCH_ASSOC)) {
   <h1 class="fw-bold mb-1">Pickleball Courts</h1>
   <p class="text-muted mb-4">Choose a branch location in Cavite to view available courts.</p>
 
-  <!-- Location-only search form with HTML5 datalist + branch suggestions -->
+  <!-- Location search form -->
   <div class="card mb-4">
     <div class="card-body">
       <form method="GET" action="venues.php" class="row g-2 align-items-end">
         <div class="col-12 col-md-8">
           <label for="location" class="form-label fw-semibold">Location</label>
-          <input type="text" class="form-control" id="location" name="location" list="branch-locations" value="<?php echo htmlspecialchars($location); ?>" placeholder="Select or type branch location (Silang, Dasmarinas, Imus, Bacoor, Trece)">
-          <datalist id="branch-locations">
-            <?php foreach ($locations as $l): ?>
-              <option value="<?php echo htmlspecialchars($l['city']); ?>">
-            <?php endforeach; ?>
-          </datalist>
+          <input type="text" class="form-control" id="location" name="location" value="<?php echo htmlspecialchars($location); ?>" placeholder="Type branch location (Silang, Dasmarinas, Imus, Bacoor, Trece)">
         </div>
         <div class="col-auto">
           <button type="submit" class="btn btn-green">Search</button>
@@ -151,8 +146,8 @@ while ($row = sqlsrv_fetch_array($resCourts, SQLSRV_FETCH_ASSOC)) {
       <?php foreach ($courts as $c): ?>
         <?php
         $imgSrc = (!empty($c['photo']) && file_exists($c['photo'])) ? $c['photo'] : 'assets/img/branch-default.jpg';
-        $openStr = date('g:i A', mktime((int)$c['opening_hour'], 0, 0, 1, 1, 2000));
-        $closeStr = ((int)$c['closing_hour'] === 24) ? '12:00 AM' : date('g:i A', mktime((int)$c['closing_hour'], 0, 0, 1, 1, 2000));
+        $openStr = date('g:i A', strtotime($c['opening_hour'] . ':00'));
+        $closeStr = ((int)$c['closing_hour'] === 24) ? '12:00 AM' : date('g:i A', strtotime($c['closing_hour'] . ':00'));
         ?>
         <div class="col-12 col-md-4">
           <div class="card h-100">

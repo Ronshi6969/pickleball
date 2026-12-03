@@ -17,13 +17,13 @@ if ($conn === false) {
 session_start();
 date_default_timezone_set('Asia/Manila');
 
-if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'manager') {
+if (!isset($_SESSION['user_id']) || (isset($_SESSION['role']) ? $_SESSION['role'] : '') !== 'manager') {
     header("Location: ../login.html");
     exit;
 }
 
 $uid = (int)$_SESSION['user_id'];
-$reqId = (int)($_POST['switch_branch_id'] ?? 0);
+$reqId = (isset($_POST['switch_branch_id']) ? (int)$_POST['switch_branch_id'] : 0);
 
 $resCheck = sqlsrv_query($conn, "SELECT id, city FROM venues WHERE id = ? AND manager_id = ?", array($reqId, $uid));
 $picked = sqlsrv_fetch_array($resCheck, SQLSRV_FETCH_ASSOC);
@@ -33,8 +33,8 @@ if ($picked) {
 }
 
 $allowed = ['index.php', 'openplays.php', 'courts.php', 'blocks.php', 'bookings.php', 'venue.php'];
-$back = basename(trim($_POST['return_to'] ?? 'index.php'));
-if (!in_array($back, $allowed, true)) {
+$back = basename((isset($_POST['return_to']) ? trim($_POST['return_to']) : 'index.php'));
+if (!in_array($back, $allowed)) {
     $back = 'index.php';
 }
 header("Location: " . $back);

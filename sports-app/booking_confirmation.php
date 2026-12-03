@@ -17,12 +17,12 @@ if ($conn === false) {
 session_start();
 date_default_timezone_set('Asia/Manila');
 
-if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'player') {
+if (!isset($_SESSION['user_id']) || (isset($_SESSION['role']) ? $_SESSION['role'] : '') !== 'player') {
     header("Location: login.html");
     exit;
 }
 
-$ref = trim($_GET['ref'] ?? '');
+$ref = (isset($_GET['ref']) ? trim($_GET['ref']) : '');
 $uid = (int)$_SESSION['user_id'];
 
 $sql = "SELECT b.id, b.reference, b.booking_date, b.start_hour, b.end_hour, b.total_price,
@@ -39,8 +39,8 @@ if (!$booking) {
     exit;
 }
 
-$startStr = date('g:i A', mktime((int)$booking['start_hour'], 0, 0, 1, 1, 2000));
-$endStr = ((int)$booking['end_hour'] === 24) ? '12:00 AM' : date('g:i A', mktime((int)$booking['end_hour'], 0, 0, 1, 1, 2000));
+$startStr = date('g:i A', strtotime($booking['start_hour'] . ':00'));
+$endStr = ((int)$booking['end_hour'] === 24) ? '12:00 AM' : date('g:i A', strtotime($booking['end_hour'] . ':00'));
 ?>
 <!DOCTYPE html>
 <html lang="en">

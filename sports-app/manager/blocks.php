@@ -17,7 +17,7 @@ if ($conn === false) {
 session_start();
 date_default_timezone_set('Asia/Manila');
 
-if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'manager') {
+if (!isset($_SESSION['user_id']) || (isset($_SESSION['role']) ? $_SESSION['role'] : '') !== 'manager') {
     header("Location: ../login.html");
     exit;
 }
@@ -31,7 +31,7 @@ $branches = [];
 $resAll = sqlsrv_query($conn, "SELECT * FROM venues WHERE manager_id = ? ORDER BY city, id", array($uid));
 while ($r = sqlsrv_fetch_array($resAll, SQLSRV_FETCH_ASSOC)) { $branches[] = $r; }
 
-$activeId = (int)($_SESSION['manager_branch_id'] ?? 0);
+$activeId = (isset($_SESSION['manager_branch_id']) ? (int)$_SESSION['manager_branch_id'] : 0);
 $venue = null;
 foreach ($branches as $b) { if ((int)$b['id'] === $activeId) { $venue = $b; break; } }
 if (!$venue && !empty($branches)) { $venue = $branches[0]; }
@@ -53,8 +53,8 @@ $sqlBl = "SELECT cb.id, cb.block_date, cb.start_hour, cb.end_hour, cb.reason, c.
 $resBl = sqlsrv_query($conn, $sqlBl, array($vid, $pid, $today));
 while ($r = sqlsrv_fetch_array($resBl, SQLSRV_FETCH_ASSOC)) { $blocks[] = $r; }
 
-$flashOk = $_SESSION['flash_success'] ?? '';
-$flashErr = $_SESSION['flash_error'] ?? '';
+$flashOk = (isset($_SESSION['flash_success']) ? $_SESSION['flash_success'] : '');
+$flashErr = (isset($_SESSION['flash_error']) ? $_SESSION['flash_error'] : '');
 unset($_SESSION['flash_success'], $_SESSION['flash_error']);
 ?>
 <!DOCTYPE html>
@@ -105,13 +105,14 @@ unset($_SESSION['flash_success'], $_SESSION['flash_error']);
     <form method="POST" action="switch_branch.php" class="d-flex align-items-center gap-2">
       <input type="hidden" name="return_to" value="blocks.php">
       <label for="switch_branch_id" class="small fw-semibold text-muted mb-0">Branch:</label>
-      <select id="switch_branch_id" name="switch_branch_id" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+      <select id="switch_branch_id" name="switch_branch_id" class="form-select form-select-sm" style="width:auto;">
         <?php foreach ($branches as $b): ?>
           <option value="<?php echo (int)$b['id']; ?>" <?php echo (int)$b['id'] === $vid ? 'selected' : ''; ?>>
             <?php echo htmlspecialchars($b['city'] . ' - ' . $b['name']); ?>
           </option>
         <?php endforeach; ?>
       </select>
+      <button type="submit" class="btn btn-sm btn-green">Go</button>
     </form>
   </div>
 </div>
@@ -153,7 +154,7 @@ unset($_SESSION['flash_success'], $_SESSION['flash_error']);
             <label for="start_hour" class="form-label fw-semibold">From</label>
             <select id="start_hour" name="start_hour" class="form-select">
               <?php for ($h = 0; $h <= 23; $h++): ?>
-                <option value="<?php echo $h; ?>" <?php echo $h === (int)$venue['opening_hour'] ? 'selected' : ''; ?>><?php echo date('g:i A', mktime($h, 0, 0, 1, 1, 2000)); ?></option>
+                <option value="<?php echo $h; ?>" <?php echo $h === (int)$venue['opening_hour'] ? 'selected' : ''; ?>><?php echo date('g:i A', strtotime($h . ':00')); ?></option>
               <?php endfor; ?>
             </select>
           </div>
@@ -161,7 +162,7 @@ unset($_SESSION['flash_success'], $_SESSION['flash_error']);
             <label for="end_hour" class="form-label fw-semibold">Until</label>
             <select id="end_hour" name="end_hour" class="form-select">
               <?php for ($h = 1; $h <= 24; $h++): ?>
-                <option value="<?php echo $h; ?>" <?php echo $h === (int)$venue['closing_hour'] ? 'selected' : ''; ?>><?php echo $h === 24 ? '12:00 AM (Midnight)' : date('g:i A', mktime($h, 0, 0, 1, 1, 2000)); ?></option>
+                <option value="<?php echo $h; ?>" <?php echo $h === (int)$venue['closing_hour'] ? 'selected' : ''; ?>><?php echo $h === 24 ? '12:00 AM (Midnight)' : date('g:i A', strtotime($h . ':00')); ?></option>
               <?php endfor; ?>
             </select>
           </div>
@@ -183,8 +184,8 @@ unset($_SESSION['flash_success'], $_SESSION['flash_error']);
           <?php foreach ($blocks as $b): ?>
             <?php
             $bid = (int)$b['id'];
-            $startStr = date('g:i A', mktime((int)$b['start_hour'], 0, 0, 1, 1, 2000));
-            $endStr = ((int)$b['end_hour'] === 24) ? '12:00 AM' : date('g:i A', mktime((int)$b['end_hour'], 0, 0, 1, 1, 2000));
+            $startStr = date('g:i A', strtotime($b['start_hour'] . ':00'));
+            $endStr = ((int)$b['end_hour'] === 24) ? '12:00 AM' : date('g:i A', strtotime($b['end_hour'] . ':00'));
             ?>
             <tr>
               <td><?php echo date('D, M j, Y', strtotime($b['block_date'])); ?></td>

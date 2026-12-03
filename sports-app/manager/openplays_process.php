@@ -17,13 +17,13 @@ if ($conn === false) {
 session_start();
 date_default_timezone_set('Asia/Manila');
 
-if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'manager') {
+if (!isset($_SESSION['user_id']) || (isset($_SESSION['role']) ? $_SESSION['role'] : '') !== 'manager') {
     header("Location: ../login.html");
     exit;
 }
 
 $uid = (int)$_SESSION['user_id'];
-$vid = (int)($_SESSION['manager_branch_id'] ?? 0);
+$vid = (isset($_SESSION['manager_branch_id']) ? (int)$_SESSION['manager_branch_id'] : 0);
 $resV = sqlsrv_query($conn, "SELECT TOP 1 id FROM venues WHERE id = ? AND manager_id = ?", array($vid, $uid));
 $rowV = sqlsrv_fetch_array($resV, SQLSRV_FETCH_ASSOC);
 if (!$rowV) {
@@ -37,26 +37,26 @@ $rowSport = sqlsrv_fetch_array($resSport, SQLSRV_FETCH_ASSOC);
 $pid = $rowSport ? (int)$rowSport['id'] : 1;
 
 $today = date('Y-m-d');
-$action = $_POST['action'] ?? '';
-$opId = (int)($_POST['id'] ?? 0);
+$action = (isset($_POST['action']) ? $_POST['action'] : '');
+$opId = (isset($_POST['id']) ? (int)$_POST['id'] : 0);
 
 if ($action === 'save') {
-    $title = trim($_POST['title'] ?? '');
-    $desc  = trim($_POST['description'] ?? '');
-    $date  = trim($_POST['play_date'] ?? '');
-    $start = trim($_POST['start_time'] ?? '');
-    $end   = trim($_POST['end_time'] ?? '');
-    $skill = $_POST['skill_level'] ?? 'all';
-    $used  = (int)($_POST['courts_used'] ?? 1);
-    $max   = (int)($_POST['max_slots'] ?? 20);
-    $price = (float)($_POST['price'] ?? -1);
+    $title = (isset($_POST['title']) ? trim($_POST['title']) : '');
+    $desc  = (isset($_POST['description']) ? trim($_POST['description']) : '');
+    $date  = (isset($_POST['play_date']) ? trim($_POST['play_date']) : '');
+    $start = (isset($_POST['start_time']) ? trim($_POST['start_time']) : '');
+    $end   = (isset($_POST['end_time']) ? trim($_POST['end_time']) : '');
+    $skill = (isset($_POST['skill_level']) ? $_POST['skill_level'] : 'all');
+    $used  = (isset($_POST['courts_used']) ? (int)$_POST['courts_used'] : 1);
+    $max   = (isset($_POST['max_slots']) ? (int)$_POST['max_slots'] : 20);
+    $price = (isset($_POST['price']) ? (float)$_POST['price'] : -1);
 
     $error = '';
     if ($title === '' || strlen($title) > 120) { $error = 'Enter a title (max 120 characters).'; }
-    elseif (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) { $error = 'Choose a valid date.'; }
+    elseif (strlen($date) !== 10 || !strtotime($date)) { $error = 'Choose a valid date.'; }
     elseif ($opId === 0 && $date < $today) { $error = 'Date cannot be in the past.'; }
     elseif ($start === '' || $end === '' || $end <= $start) { $error = 'End time must be later than start time.'; }
-    elseif (!in_array($skill, ['all', 'beginner', 'intermediate', 'advanced'], true)) { $error = 'Choose a valid skill level.'; }
+    elseif (!in_array($skill, ['all', 'beginner', 'intermediate', 'advanced'])) { $error = 'Choose a valid skill level.'; }
     elseif ($used < 1 || $used > 50 || $max < 1 || $max > 500 || $price < 0) { $error = 'Enter valid courts, slots, and price.'; }
 
     if ($error === '' && $opId > 0) {

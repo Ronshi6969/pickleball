@@ -17,7 +17,7 @@ if ($conn === false) {
 session_start();
 date_default_timezone_set('Asia/Manila');
 
-if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'player') {
+if (!isset($_SESSION['user_id']) || (isset($_SESSION['role']) ? $_SESSION['role'] : '') !== 'player') {
     header("Location: login.html");
     exit;
 }
@@ -26,21 +26,17 @@ $uid = (int)$_SESSION['user_id'];
 $resUser = sqlsrv_query($conn, "SELECT id, name, avatar FROM users WHERE id = ?", array($uid));
 $user = sqlsrv_fetch_array($resUser, SQLSRV_FETCH_ASSOC);
 
-if (($_POST['action'] ?? '') === 'delete_avatar') {
-    $oldAvatar = $user['avatar'] ?? '';
+if ((isset($_POST['action']) ? $_POST['action'] : '') === 'delete_avatar') {
     sqlsrv_query($conn, "UPDATE users SET avatar = NULL WHERE id = ?", array($uid));
-    if ($oldAvatar !== '' && strpos($oldAvatar, 'uploads/avatars/') === 0 && file_exists($oldAvatar)) {
-        @unlink($oldAvatar);
-    }
     $_SESSION['flash_success'] = 'Profile photo deleted.';
     header("Location: profile.php");
     exit;
 }
 
-$name = trim($_POST['name'] ?? '');
-$skill = $_POST['skill'] ?? 'beginner';
+$name = (isset($_POST['name']) ? trim($_POST['name']) : '');
+$skill = (isset($_POST['skill']) ? $_POST['skill'] : 'beginner');
 
-if ($name === '' || strlen($name) > 100 || !in_array($skill, ['beginner', 'intermediate', 'advanced'], true)) {
+if ($name === '' || strlen($name) > 100 || !in_array($skill, ['beginner', 'intermediate', 'advanced'])) {
     $_SESSION['flash_error'] = 'Enter a valid name and skill level.';
     header("Location: profile.php");
     exit;
@@ -50,9 +46,6 @@ if ($name === '' || strlen($name) > 100 || !in_array($skill, ['beginner', 'inter
 $avatarPath = $user['avatar'];
 if (isset($_FILES['avatar']) && $_FILES['avatar']['error'] === UPLOAD_ERR_OK) {
     $destination = "uploads/avatars/";
-    if (!is_dir($destination)) {
-        mkdir($destination, 0775, true);
-    }
     $filename = time() . "_" . basename($_FILES['avatar']['name']);
     $targetfilepath = $destination . $filename;
     $allowfile = array('jpg', 'jpeg', 'png', 'gif');
