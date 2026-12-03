@@ -1,8 +1,24 @@
 <?php
-require_once 'connect.php';
+//variables for the database details
+$serverName = "LAPTOP-9M40AKII\SQLEXPRESS";
+$connectionOptions = [
+    "Database" => "DLSU",
+    "uid" => "",
+    "PWD" => "",
+    "ReturnDatesAsStrings" => true
+];
+
+//connection to the database
+$conn = sqlsrv_connect($serverName, $connectionOptions);
+if ($conn === false) {
+    die(print_r(sqlsrv_errors(), true));
+}
+
+session_start();
+date_default_timezone_set('Asia/Manila');
 
 if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'player') {
-    header("Location: login.php?next=profile.php");
+    header("Location: login.html");
     exit;
 }
 
@@ -10,85 +26,56 @@ $uid = (int)$_SESSION['user_id'];
 $resUser = sqlsrv_query($conn, "SELECT id, name, email, avatar, skill_level FROM users WHERE id = ?", array($uid));
 $user = sqlsrv_fetch_array($resUser, SQLSRV_FETCH_ASSOC);
 
-$errors = [];
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (($_POST['action'] ?? '') === 'delete_avatar') {
-        $oldAvatar = $user['avatar'] ?? '';
-        sqlsrv_query($conn, "UPDATE users SET avatar = NULL WHERE id = ?", array($uid));
-        if ($oldAvatar !== '' && strpos($oldAvatar, 'uploads/avatars/') === 0 && file_exists($oldAvatar)) {
-            @unlink($oldAvatar);
-        }
-        $_SESSION['flash_success'] = 'Profile photo deleted.';
-        header("Location: profile.php");
-        exit;
-    }
-
-    $name  = trim($_POST['name'] ?? '');
-    $skill = $_POST['skill'] ?? 'beginner';
-
-    if ($name === '' || strlen($name) > 100) {
-        $errors[] = 'Enter your name (max 100 characters).';
-    }
-    if (!in_array($skill, ['beginner', 'intermediate', 'advanced'], true)) {
-        $errors[] = 'Choose a valid skill level.';
-    }
-
-    // Simple Lab 5 upload format
-    $avatarPath = $user['avatar'];
-    if (isset($_FILES['avatar']) && $_FILES['avatar']['error'] === UPLOAD_ERR_OK) {
-        $destination = "uploads/avatars/";
-        if (!is_dir($destination)) {
-            mkdir($destination, 0775, true);
-        }
-        $filename = time() . "_" . basename($_FILES['avatar']['name']);
-        $targetfilepath = $destination . $filename;
-        $allowfile = array('jpg', 'jpeg', 'png', 'gif');
-        $filetype = pathinfo($targetfilepath, PATHINFO_EXTENSION);
-
-        if (in_array(strtolower($filetype), $allowfile)) {
-            $finalfolder = move_uploaded_file($_FILES['avatar']['tmp_name'], $targetfilepath);
-            if ($finalfolder) {
-                $avatarPath = $targetfilepath;
-            } else {
-                $errors[] = 'Could not upload the photo.';
-            }
-        } else {
-            $errors[] = 'Only JPG, JPEG, PNG or GIF images are allowed.';
-        }
-    }
-
-    if (empty($errors)) {
-        $sqlUpd = "UPDATE users SET name = ?, skill_level = ?, avatar = ? WHERE id = ?";
-        sqlsrv_query($conn, $sqlUpd, array($name, $skill, $avatarPath, $uid));
-        $_SESSION['name'] = $name;
-
-        $pid = pickleball_id($conn);
-        sqlsrv_query($conn, "DELETE FROM user_sports WHERE user_id = ?", array($uid));
-        sqlsrv_query($conn, "INSERT INTO user_sports (user_id, sport_id) VALUES (?, ?)", array($uid, $pid));
-
-        $_SESSION['flash_success'] = 'Profile saved.';
-        header("Location: dashboard.php");
-        exit;
-    }
-}
-
-$pageTitle = 'Edit Profile';
-$activeNav = 'profile';
-include 'header.php';
+$flashOk = $_SESSION['flash_success'] ?? '';
+$flashErr = $_SESSION['flash_error'] ?? '';
+unset($_SESSION['flash_success'], $_SESSION['flash_error']);
 ?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Edit Profile | Play Together Pickleball</title>
+  <link rel="icon" type="image/png" href="assets/img/logo-mark.png">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-rbsA2VBKQhggwzxH7pPCaAqO46MgnOM80zW1RWuH61DGLwZJEdK2Kadq2F9CUG65" crossorigin="anonymous">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
 
-<div class="container py-4">
+<nav class="navbar navbar-expand-lg navbar-dark bg-green">
+  <div class="container">
+    <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" href="index.html">
+      <img src="assets/img/logo-mark.png" alt="Logo" width="32" height="32" class="rounded bg-white p-1">
+      <span>Play Together Pickleball</span>
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarNav">
+      <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-2">
+        <li class="nav-item"><a class="nav-link" href="index.html">Home</a></li>
+        <li class="nav-item"><a class="nav-link" href="venues.php">Courts</a></li>
+        <li class="nav-item"><a class="nav-link" href="openplays.php">Open Play</a></li>
+        <li class="nav-item"><a class="nav-link" href="dashboard.php">My Plays</a></li>
+        <li class="nav-item"><a class="nav-link active fw-bold" href="profile.php">Profile</a></li>
+        <li class="nav-item"><a class="btn btn-light btn-sm fw-semibold text-success ms-lg-1" href="venues.php">Book a Court</a></li>
+        <li class="nav-item"><button type="button" class="btn btn-outline-light btn-sm ms-lg-1" data-bs-toggle="modal" data-bs-target="#logoutModal">Log out</button></li>
+      </ul>
+    </div>
+  </div>
+</nav>
+
+<main class="container py-4">
+  <?php if ($flashOk !== ''): ?>
+    <div class="alert alert-success"><?php echo htmlspecialchars($flashOk); ?></div>
+  <?php endif; ?>
+  <?php if ($flashErr !== ''): ?>
+    <div class="alert alert-danger"><?php echo htmlspecialchars($flashErr); ?></div>
+  <?php endif; ?>
+
   <div class="form-box wide">
     <h1 class="h3 fw-bold text-center mb-3">Edit Profile</h1>
 
-    <?php if (!empty($errors)): ?>
-      <div class="alert alert-danger">
-        <?php foreach ($errors as $er) { echo '<div>' . htmlspecialchars($er) . '</div>'; } ?>
-      </div>
-    <?php endif; ?>
-
-    <!-- Current Profile Photo Display -->
     <div class="d-flex flex-column flex-sm-row align-items-sm-center gap-3 p-3 border rounded bg-light mb-3">
       <?php if (!empty($user['avatar']) && file_exists($user['avatar'])): ?>
         <img src="<?php echo htmlspecialchars($user['avatar']); ?>" alt="Profile photo" class="avatar-img">
@@ -104,12 +91,9 @@ include 'header.php';
       </div>
     </div>
 
-    <form action="profile.php" method="POST" enctype="multipart/form-data">
+    <form action="profile_process.php" method="POST" enctype="multipart/form-data">
       <table class="table-form mb-3">
-        <tr>
-          <th>Field</th>
-          <th>Input</th>
-        </tr>
+        <tr><th>Field</th><th>Input</th></tr>
         <tr>
           <td><label for="avatar">Upload Photo</label></td>
           <td><input type="file" class="form-control" id="avatar" name="avatar" accept=".jpg, .jpeg, .png, .gif"></td>
@@ -133,28 +117,40 @@ include 'header.php';
       <button type="submit" class="btn btn-green w-100">Save Profile</button>
     </form>
   </div>
-</div>
+</main>
 
-<!-- Delete Avatar Confirmation Modal -->
+<!-- Delete Avatar Modal -->
 <div class="modal fade" id="deleteAvatarModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
-      <form method="POST" action="profile.php">
+      <form method="POST" action="profile_process.php">
         <input type="hidden" name="action" value="delete_avatar">
-        <div class="modal-header">
-          <h5 class="modal-title">Delete Profile Photo?</h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <div class="modal-body">
-          Are you sure you want to delete your profile photo?
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Keep Photo</button>
-          <button type="submit" class="btn btn-danger">Yes, Delete Photo</button>
-        </div>
+        <div class="modal-header"><h5 class="modal-title">Delete Profile Photo?</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+        <div class="modal-body">Are you sure you want to delete your profile photo?</div>
+        <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Keep Photo</button><button type="submit" class="btn btn-danger">Yes, Delete Photo</button></div>
       </form>
     </div>
   </div>
 </div>
 
-<?php include 'footer.php'; ?>
+<!-- Logout Modal -->
+<div class="modal fade" id="logoutModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">Confirm Log Out</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-body">Are you sure you want to log out?</div>
+      <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><a href="logout.php" class="btn btn-danger">Yes, Log Out</a></div>
+    </div>
+  </div>
+</div>
+
+<footer class="py-4 bg-white border-top mt-auto">
+  <div class="container d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+    <div><strong class="text-success">Play Together Pickleball Club</strong><div class="small text-muted">Open Daily &middot; 6:00 AM - 11:00 PM</div></div>
+    <div class="small text-muted">Cavite Branches: Silang &middot; Dasmarinas &middot; Imus &middot; Bacoor &middot; Trece</div>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-kenU1KFdBIe4zVF0s0G1M5b4hcpxyD9F7jL+jjXkk+Q2h455rYXK/7HAuoJl+0I4" crossorigin="anonymous"></script>
+</body>
+</html>

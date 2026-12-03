@@ -1,85 +1,43 @@
 <?php
-require_once 'connect.php';
+//variables for the database details
+$serverName = "LAPTOP-9M40AKII\SQLEXPRESS";
+$connectionOptions = [
+    "Database" => "DLSU",
+    "uid" => "",
+    "PWD" => "",
+    "ReturnDatesAsStrings" => true
+];
 
-// Handle join / leave form submission
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'player') {
-        $_SESSION['flash_error'] = 'Please log in as a player to join an open play.';
-        header("Location: login.php?next=openplays.php");
-        exit;
-    }
-
-    $uid = (int)$_SESSION['user_id'];
-    $action = $_POST['action'] ?? '';
-    $playId = (int)($_POST['open_play_id'] ?? 0);
-
-    $resPlay = sqlsrv_query($conn, "SELECT * FROM open_plays WHERE id = ?", array($playId));
-    $play = sqlsrv_fetch_array($resPlay, SQLSRV_FETCH_ASSOC);
-
-    if (!$play) {
-        $_SESSION['flash_error'] = 'That open play session no longer exists.';
-        header("Location: openplays.php");
-        exit;
-    }
-
-    $startDt = $play['play_date'] . ' ' . substr($play['start_time'], 0, 8);
-    if ($startDt <= date('Y-m-d H:i:s')) {
-        $_SESSION['flash_error'] = 'This open play session has already started.';
-        header("Location: openplays.php");
-        exit;
-    }
-
-    $resEx = sqlsrv_query($conn, "SELECT id, status FROM open_play_registrations WHERE open_play_id = ? AND user_id = ?", array($playId, $uid));
-    $existing = sqlsrv_fetch_array($resEx, SQLSRV_FETCH_ASSOC);
-
-    if ($action === 'join') {
-        $slots = (int)($_POST['slots'] ?? 0);
-        if ($slots < 1 || $slots > 10) {
-            $_SESSION['flash_error'] = 'Choose between 1 and 10 slots.';
-        } elseif ($existing && $existing['status'] === 'joined') {
-            $_SESSION['flash_error'] = 'You have already joined this game.';
-        } else {
-            $resTaken = sqlsrv_query($conn, "SELECT COALESCE(SUM(slots), 0) AS taken FROM open_play_registrations WHERE open_play_id = ? AND status = 'joined'", array($playId));
-            $rowTaken = sqlsrv_fetch_array($resTaken, SQLSRV_FETCH_ASSOC);
-            $left = (int)$play['max_slots'] - (int)$rowTaken['taken'];
-
-            if ($slots > $left) {
-                $_SESSION['flash_error'] = ($left < 1) ? 'Sorry, this game is already full.' : "Only $left slot(s) left.";
-            } else {
-                $amount = (float)$play['price'] * $slots;
-                if ($existing) {
-                    sqlsrv_query($conn, "UPDATE open_play_registrations SET slots = ?, amount = ?, status = 'joined', created_at = ? WHERE id = ?", array($slots, $amount, date('Y-m-d H:i:s'), $existing['id']));
-                } else {
-                    sqlsrv_query($conn, "INSERT INTO open_play_registrations (open_play_id, user_id, slots, amount) VALUES (?, ?, ?, ?)", array($playId, $uid, $slots, $amount));
-                }
-                $_SESSION['flash_success'] = "You joined {$play['title']} ($slots slot" . ($slots > 1 ? 's' : '') . "). Pay at the branch.";
-            }
-        }
-    } elseif ($action === 'leave') {
-        if ($existing && $existing['status'] === 'joined') {
-            sqlsrv_query($conn, "UPDATE open_play_registrations SET status = 'cancelled' WHERE id = ?", array($existing['id']));
-            $_SESSION['flash_success'] = "You left {$play['title']}. Your slots are open again.";
-        }
-    }
-
-    header("Location: openplays.php#play-" . $playId);
-    exit;
+//connection to the database
+$conn = sqlsrv_connect($serverName, $connectionOptions);
+if ($conn === false) {
+    die(print_r(sqlsrv_errors(), true));
 }
 
-$pid = pickleball_id($conn);
+session_start();
+date_default_timezone_set('Asia/Manila');
+
+$loggedIn = isset($_SESSION['user_id']);
+$userRole = $_SESSION['role'] ?? '';
+$isPlayer = $loggedIn && $userRole === 'player';
+$uid = (int)($_SESSION['user_id'] ?? 0);
+
+$resSport = sqlsrv_query($conn, "SELECT TOP 1 id FROM sports WHERE name = 'Pickleball'");
+$rowSport = sqlsrv_fetch_array($resSport, SQLSRV_FETCH_ASSOC);
+$pid = $rowSport ? (int)$rowSport['id'] : 1;
+
 $today = date('Y-m-d');
 $nowTime = date('H:i:s');
+$nowFull = date('Y-m-d H:i:s');
 $filterDate = trim($_GET['date'] ?? '');
 $filterVenue = (int)($_GET['venue'] ?? 0);
 
-// All branches for filter dropdown
 $resBranches = sqlsrv_query($conn, "SELECT id, name, city FROM venues ORDER BY city");
 $branches = [];
 while ($r = sqlsrv_fetch_array($resBranches, SQLSRV_FETCH_ASSOC)) {
     $branches[] = $r;
 }
 
-// Fetch upcoming open plays
 $sql = "SELECT o.*, v.name AS venue_name, v.city,
                o.max_slots - COALESCE((SELECT SUM(r.slots) FROM open_play_registrations r WHERE r.open_play_id = o.id AND r.status = 'joined'), 0) AS slots_left
         FROM open_plays o
@@ -103,21 +61,64 @@ while ($p = sqlsrv_fetch_array($resPlays, SQLSRV_FETCH_ASSOC)) {
     $groups[$p['play_date']][] = $p;
 }
 
-$loggedIn = isset($_SESSION['user_id']);
-$isPlayer = $loggedIn && ($_SESSION['role'] ?? '') === 'player';
-$uid = (int)($_SESSION['user_id'] ?? 0);
-$nowFull = date('Y-m-d H:i:s');
-
-$pageTitle = 'Open Play';
-$activeNav = 'open';
-include 'header.php';
+$flashOk = $_SESSION['flash_success'] ?? '';
+$flashErr = $_SESSION['flash_error'] ?? '';
+unset($_SESSION['flash_success'], $_SESSION['flash_error']);
 ?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Open Play | Play Together Pickleball</title>
+  <link rel="icon" type="image/png" href="assets/img/logo-mark.png">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-rbsA2VBKQhggwzxH7pPCaAqO46MgnOM80zW1RWuH61DGLwZJEdK2Kadq2F9CUG65" crossorigin="anonymous">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
 
-<div class="container py-5">
+<nav class="navbar navbar-expand-lg navbar-dark bg-green">
+  <div class="container">
+    <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" href="index.html">
+      <img src="assets/img/logo-mark.png" alt="Logo" width="32" height="32" class="rounded bg-white p-1">
+      <span>Play Together Pickleball</span>
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarNav">
+      <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-2">
+        <li class="nav-item"><a class="nav-link" href="index.html">Home</a></li>
+        <li class="nav-item"><a class="nav-link" href="venues.php">Courts</a></li>
+        <li class="nav-item"><a class="nav-link active fw-bold" href="openplays.php">Open Play</a></li>
+        <?php if ($loggedIn && $userRole === 'manager'): ?>
+          <li class="nav-item"><a class="nav-link" href="manager/index.php">Manager</a></li>
+          <li class="nav-item"><button type="button" class="btn btn-outline-light btn-sm ms-lg-1" data-bs-toggle="modal" data-bs-target="#logoutModal">Log out</button></li>
+        <?php elseif ($loggedIn): ?>
+          <li class="nav-item"><a class="nav-link" href="dashboard.php">My Plays</a></li>
+          <li class="nav-item"><a class="nav-link" href="profile.php">Profile</a></li>
+          <li class="nav-item"><button type="button" class="btn btn-outline-light btn-sm ms-lg-1" data-bs-toggle="modal" data-bs-target="#logoutModal">Log out</button></li>
+        <?php else: ?>
+          <li class="nav-item"><a class="nav-link" href="login.html">Log in</a></li>
+          <li class="nav-item"><a class="nav-link" href="register.html">Register</a></li>
+        <?php endif; ?>
+        <li class="nav-item"><a class="btn btn-light btn-sm fw-semibold text-success ms-lg-1" href="venues.php">Book a Court</a></li>
+      </ul>
+    </div>
+  </div>
+</nav>
+
+<main class="container py-5">
+  <?php if ($flashOk !== ''): ?>
+    <div class="alert alert-success"><?php echo htmlspecialchars($flashOk); ?></div>
+  <?php endif; ?>
+  <?php if ($flashErr !== ''): ?>
+    <div class="alert alert-danger"><?php echo htmlspecialchars($flashErr); ?></div>
+  <?php endif; ?>
+
   <h1 class="fw-bold mb-1">Pickleball Open Play</h1>
   <p class="text-muted mb-4">Drop in for rotating games, check who is playing, and reserve one or more slots.</p>
 
-  <!-- Filters -->
   <div class="card mb-4">
     <div class="card-body">
       <form method="GET" action="openplays.php" class="row g-3 align-items-end">
@@ -155,7 +156,7 @@ include 'header.php';
     </div>
   <?php else: ?>
     <?php foreach ($groups as $playDate => $list): ?>
-      <h4 class="fw-bold text-success mt-4 mb-3"><?php echo date_label($playDate); ?></h4>
+      <h4 class="fw-bold text-success mt-4 mb-3"><?php echo date('D, M j, Y', strtotime($playDate)); ?></h4>
 
       <?php foreach ($list as $p): ?>
         <?php
@@ -165,14 +166,12 @@ include 'header.php';
         $pct = $max > 0 ? (int)round(($max - $left) / $max * 100) : 0;
         $started = ($p['play_date'] . ' ' . substr($p['start_time'], 0, 8)) <= $nowFull;
 
-        // Roster list
         $roster = [];
         $resRos = sqlsrv_query($conn, "SELECT r.user_id, r.slots, u.name FROM open_play_registrations r JOIN users u ON u.id = r.user_id WHERE r.open_play_id = ? AND r.status = 'joined' ORDER BY r.created_at", array($playId));
         while ($rr = sqlsrv_fetch_array($resRos, SQLSRV_FETCH_ASSOC)) {
             $roster[] = $rr;
         }
 
-        // My joined slots
         $mySlots = 0;
         if ($isPlayer) {
             foreach ($roster as $rr) {
@@ -194,12 +193,11 @@ include 'header.php';
                 </div>
                 <h5 class="fw-bold mb-1"><?php echo htmlspecialchars($p['title']); ?></h5>
                 <p class="mb-1"><strong><?php echo htmlspecialchars($p['venue_name']); ?></strong> (<?php echo htmlspecialchars($p['city']); ?>)</p>
-                <p class="small text-muted mb-2"><?php echo time_label($p['start_time']) . ' to ' . time_label($p['end_time']); ?></p>
+                <p class="small text-muted mb-2"><?php echo date('g:i A', strtotime($p['start_time'])) . ' to ' . date('g:i A', strtotime($p['end_time'])); ?></p>
                 <?php if (!empty($p['description'])): ?>
                   <p class="small text-secondary mb-2"><?php echo htmlspecialchars($p['description']); ?></p>
                 <?php endif; ?>
 
-                <!-- Roster Accordion (Bootstrap Collapse) -->
                 <div class="accordion accordion-flush border rounded" id="acc-<?php echo $playId; ?>">
                   <div class="accordion-item">
                     <h2 class="accordion-header" id="head-<?php echo $playId; ?>">
@@ -225,7 +223,7 @@ include 'header.php';
               </div>
 
               <div class="col-12 col-md-4">
-                <p class="h5 fw-bold text-success mb-2"><?php echo money($p['price']); ?> <span class="small fw-normal text-muted">per slot</span></p>
+                <p class="h5 fw-bold text-success mb-2">&#8369;<?php echo number_format((float)$p['price'], 2); ?> <span class="small fw-normal text-muted">per slot</span></p>
                 <div class="progress mb-2" style="height: 10px;">
                   <div class="progress-bar bg-success" role="progressbar" style="width: <?php echo $pct; ?>%;" aria-valuenow="<?php echo $pct; ?>" aria-valuemin="0" aria-valuemax="100"></div>
                 </div>
@@ -236,29 +234,20 @@ include 'header.php';
                 <?php elseif ($loggedIn && !$isPlayer): ?>
                   <p class="small text-muted mb-0">Log in as a player to join.</p>
                 <?php elseif (!$loggedIn): ?>
-                  <a href="login.php?next=<?php echo urlencode('openplays.php#play-' . $playId); ?>" class="btn btn-green btn-sm w-100">Log in to Join</a>
+                  <a href="login.html" class="btn btn-green btn-sm w-100">Log in to Join</a>
                 <?php elseif ($mySlots > 0): ?>
                   <p class="mb-2"><span class="badge bg-success">You're in with <?php echo $mySlots; ?> slot<?php echo $mySlots > 1 ? 's' : ''; ?></span></p>
                   <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#leaveModal<?php echo $playId; ?>">Leave Game</button>
 
-                  <!-- Leave Confirmation Modal -->
                   <div class="modal fade" id="leaveModal<?php echo $playId; ?>" tabindex="-1" aria-hidden="true">
                     <div class="modal-dialog modal-dialog-centered">
                       <div class="modal-content">
-                        <form method="POST" action="openplays.php">
+                        <form method="POST" action="openplay_process.php">
                           <input type="hidden" name="action" value="leave">
                           <input type="hidden" name="open_play_id" value="<?php echo $playId; ?>">
-                          <div class="modal-header">
-                            <h5 class="modal-title">Leave Open Play?</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                          </div>
-                          <div class="modal-body">
-                            Are you sure you want to leave <strong><?php echo htmlspecialchars($p['title']); ?></strong>?
-                          </div>
-                          <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Stay in Game</button>
-                            <button type="submit" class="btn btn-danger">Yes, Leave Game</button>
-                          </div>
+                          <div class="modal-header"><h5 class="modal-title">Leave Open Play?</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+                          <div class="modal-body">Are you sure you want to leave <strong><?php echo htmlspecialchars($p['title']); ?></strong>?</div>
+                          <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Stay in Game</button><button type="submit" class="btn btn-danger">Yes, Leave Game</button></div>
                         </form>
                       </div>
                     </div>
@@ -266,7 +255,7 @@ include 'header.php';
                 <?php elseif ($left < 1): ?>
                   <span class="badge bg-danger">Full</span>
                 <?php else: ?>
-                  <form method="POST" action="openplays.php">
+                  <form method="POST" action="openplay_process.php">
                     <input type="hidden" name="action" value="join">
                     <input type="hidden" name="open_play_id" value="<?php echo $playId; ?>">
                     <div class="mb-2">
@@ -279,21 +268,12 @@ include 'header.php';
                     </div>
                     <button type="button" class="btn btn-green btn-sm w-100" data-bs-toggle="modal" data-bs-target="#joinModal<?php echo $playId; ?>">Join Game</button>
 
-                    <!-- Join Confirmation Modal -->
                     <div class="modal fade" id="joinModal<?php echo $playId; ?>" tabindex="-1" aria-hidden="true">
                       <div class="modal-dialog modal-dialog-centered">
                         <div class="modal-content">
-                          <div class="modal-header">
-                            <h5 class="modal-title">Confirm Join</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                          </div>
-                          <div class="modal-body">
-                            Are you sure you want to join <strong><?php echo htmlspecialchars($p['title']); ?></strong>?
-                          </div>
-                          <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                            <button type="submit" class="btn btn-green">Yes, Join Game</button>
-                          </div>
+                          <div class="modal-header"><h5 class="modal-title">Confirm Join</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+                          <div class="modal-body">Are you sure you want to join <strong><?php echo htmlspecialchars($p['title']); ?></strong>?</div>
+                          <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-green">Yes, Join Game</button></div>
                         </div>
                       </div>
                     </div>
@@ -306,6 +286,27 @@ include 'header.php';
       <?php endforeach; ?>
     <?php endforeach; ?>
   <?php endif; ?>
-</div>
+</main>
 
-<?php include 'footer.php'; ?>
+<?php if ($loggedIn): ?>
+<div class="modal fade" id="logoutModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">Confirm Log Out</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-body">Are you sure you want to log out?</div>
+      <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><a href="logout.php" class="btn btn-danger">Yes, Log Out</a></div>
+    </div>
+  </div>
+</div>
+<?php endif; ?>
+
+<footer class="py-4 bg-white border-top mt-auto">
+  <div class="container d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+    <div><strong class="text-success">Play Together Pickleball Club</strong><div class="small text-muted">Open Daily &middot; 6:00 AM - 11:00 PM</div></div>
+    <div class="small text-muted">Cavite Branches: Silang &middot; Dasmarinas &middot; Imus &middot; Bacoor &middot; Trece</div>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-kenU1KFdBIe4zVF0s0G1M5b4hcpxyD9F7jL+jjXkk+Q2h455rYXK/7HAuoJl+0I4" crossorigin="anonymous"></script>
+</body>
+</html>

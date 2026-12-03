@@ -1,95 +1,53 @@
 <?php
-require_once __DIR__ . '/auth.php';
+//variables for the database details
+$serverName = "LAPTOP-9M40AKII\SQLEXPRESS";
+$connectionOptions = [
+    "Database" => "DLSU",
+    "uid" => "",
+    "PWD" => "",
+    "ReturnDatesAsStrings" => true
+];
+
+//connection to the database
+$conn = sqlsrv_connect($serverName, $connectionOptions);
+if ($conn === false) {
+    die(print_r(sqlsrv_errors(), true));
+}
+
+session_start();
+date_default_timezone_set('Asia/Manila');
+
+if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'manager') {
+    header("Location: ../login.html");
+    exit;
+}
+
+$uid = (int)$_SESSION['user_id'];
+$resSport = sqlsrv_query($conn, "SELECT TOP 1 id FROM sports WHERE name = 'Pickleball'");
+$rowSport = sqlsrv_fetch_array($resSport, SQLSRV_FETCH_ASSOC);
+$pid = $rowSport ? (int)$rowSport['id'] : 1;
+
+$branches = [];
+$resAll = sqlsrv_query($conn, "SELECT * FROM venues WHERE manager_id = ? ORDER BY city, id", array($uid));
+while ($r = sqlsrv_fetch_array($resAll, SQLSRV_FETCH_ASSOC)) { $branches[] = $r; }
+
+$activeId = (int)($_SESSION['manager_branch_id'] ?? 0);
+$venue = null;
+foreach ($branches as $b) { if ((int)$b['id'] === $activeId) { $venue = $b; break; } }
+if (!$venue && !empty($branches)) { $venue = $branches[0]; }
+$_SESSION['manager_branch_id'] = (int)$venue['id'];
+$vid = (int)$venue['id'];
 
 $today = date('Y-m-d');
-$show = (($_GET['show'] ?? $_POST['show'] ?? 'upcoming') === 'all') ? 'all' : 'upcoming';
-$errors = [];
+$show = (($_GET['show'] ?? 'upcoming') === 'all') ? 'all' : 'upcoming';
 
 $activeCourts = [];
 $resAc = sqlsrv_query($conn, "SELECT id, name, hourly_rate FROM courts WHERE venue_id = ? AND sport_id = ? AND is_active = 1 ORDER BY name", array($vid, $pid));
-while ($r = sqlsrv_fetch_array($resAc, SQLSRV_FETCH_ASSOC)) {
-    $activeCourts[] = $r;
-}
+while ($r = sqlsrv_fetch_array($resAc, SQLSRV_FETCH_ASSOC)) { $activeCourts[] = $r; }
 
 $players = [];
 $resPl = sqlsrv_query($conn, "SELECT id, name, email FROM users WHERE role = 'player' ORDER BY name");
-while ($r = sqlsrv_fetch_array($resPl, SQLSRV_FETCH_ASSOC)) {
-    $players[] = $r;
-}
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $action = $_POST['action'] ?? '';
-    if ($action === 'create') {
-        $courtId = (int)($_POST['court_id'] ?? 0);
-        $playerId = (int)($_POST['user_id'] ?? 0);
-        $date = trim($_POST['booking_date'] ?? '');
-        $start = (int)($_POST['start_hour'] ?? -1);
-        $end = (int)($_POST['end_hour'] ?? -1);
-
-        $court = sqlsrv_fetch_array(sqlsrv_query($conn, "SELECT id, name, hourly_rate FROM courts WHERE id = ? AND venue_id = ? AND sport_id = ? AND is_active = 1", array($courtId, $vid, $pid)), SQLSRV_FETCH_ASSOC);
-        $player = sqlsrv_fetch_array(sqlsrv_query($conn, "SELECT id, name FROM users WHERE id = ? AND role = 'player'", array($playerId)), SQLSRV_FETCH_ASSOC);
-
-        if (!$court) { $errors[] = 'Select a valid active court in this branch.'; }
-        if (!$player) { $errors[] = 'Select a valid player.'; }
-        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || $date < $today) { $errors[] = 'Choose a valid date (today or later).'; }
-        if ($start >= $end || $start < (int)$venue['opening_hour'] || $end > (int)$venue['closing_hour']) {
-            $errors[] = 'Choose hours within branch opening times.';
-        }
-
-        if (empty($errors)) {
-            $booked = [];
-            $resB = sqlsrv_query($conn, "SELECT slot_hour FROM booking_slots WHERE court_id = ? AND slot_date = ?", array($courtId, $date));
-            while ($rb = sqlsrv_fetch_array($resB, SQLSRV_FETCH_ASSOC)) { $booked[] = (int)$rb['slot_hour']; }
-
-            $blocks = [];
-            $resBl = sqlsrv_query($conn, "SELECT start_hour, end_hour FROM court_blocks WHERE court_id = ? AND block_date = ?", array($courtId, $date));
-            while ($rbl = sqlsrv_fetch_array($resBl, SQLSRV_FETCH_ASSOC)) { $blocks[] = $rbl; }
-
-            $nowHour = (int)date('G');
-            for ($h = $start; $h < $end; $h++) {
-                if (($date === $today && $h <= $nowHour) || in_array($h, $booked, true)) {
-                    $errors[] = hour_label($h) . ' is not available on that date.';
-                    break;
-                }
-                foreach ($blocks as $bl) {
-                    if ($h >= (int)$bl['start_hour'] && $h < (int)$bl['end_hour']) {
-                        $errors[] = hour_label($h) . ' is blocked on that date.';
-                        break 2;
-                    }
-                }
-            }
-        }
-
-        if (empty($errors)) {
-            $total = (float)$court['hourly_rate'] * ($end - $start);
-            $ref = 'BK-' . strtoupper(substr(md5(uniqid((string)$playerId, true)), 0, 8));
-            $ok = sqlsrv_query($conn, "INSERT INTO bookings (reference, user_id, court_id, booking_date, start_hour, end_hour, total_price) VALUES (?, ?, ?, ?, ?, ?, ?)", array($ref, $playerId, $courtId, $date, $start, $end, $total));
-            if ($ok) {
-                $rowId = sqlsrv_fetch_array(sqlsrv_query($conn, "SELECT MAX(id) AS last_id FROM bookings"), SQLSRV_FETCH_ASSOC);
-                $bookingId = (int)$rowId['last_id'];
-                for ($h = $start; $h < $end; $h++) {
-                    sqlsrv_query($conn, "INSERT INTO booking_slots (booking_id, court_id, slot_date, slot_hour) VALUES (?, ?, ?, ?)", array($bookingId, $courtId, $date, $h));
-                }
-                $_SESSION['flash_success'] = "Court rental $ref created for {$player['name']}.";
-                header("Location: bookings.php?show=" . $show);
-                exit;
-            }
-            $errors[] = 'Could not create court rental.';
-        }
-    } elseif ($action === 'cancel') {
-        $bid = (int)($_POST['id'] ?? 0);
-        $row = sqlsrv_fetch_array(sqlsrv_query($conn, "SELECT b.id, b.reference, c.name AS court_name FROM bookings b JOIN courts c ON c.id = b.court_id WHERE b.id = ? AND c.venue_id = ? AND b.status = 'confirmed'", array($bid, $vid)), SQLSRV_FETCH_ASSOC);
-        if ($row) {
-            sqlsrv_query($conn, "DELETE FROM booking_slots WHERE booking_id = ?", array($bid));
-            sqlsrv_query($conn, "UPDATE bookings SET status = 'cancelled' WHERE id = ?", array($bid));
-            $_SESSION['flash_success'] = "Booking for {$row['court_name']} (Ref {$row['reference']}) was cancelled. The hours are open again.";
-        } else {
-            $_SESSION['flash_error'] = 'Booking not found.';
-        }
-        header("Location: bookings.php?show=" . $show);
-        exit;
-    }
-}
+while ($r = sqlsrv_fetch_array($resPl, SQLSRV_FETCH_ASSOC)) { $players[] = $r; }
 
 $sql = "SELECT b.id, b.reference, b.booking_date, b.start_hour, b.end_hour, b.total_price, b.status,
                c.name AS court_name, u.name AS player, u.email
@@ -105,32 +63,88 @@ if ($show === 'upcoming') {
 $sql .= " ORDER BY b.booking_date " . ($show === 'upcoming' ? 'ASC' : 'DESC') . ", b.start_hour";
 $rows = [];
 $resR = sqlsrv_query($conn, $sql, $params);
-while ($r = sqlsrv_fetch_array($resR, SQLSRV_FETCH_ASSOC)) {
-    $rows[] = $r;
-}
+while ($r = sqlsrv_fetch_array($resR, SQLSRV_FETCH_ASSOC)) { $rows[] = $r; }
 $nowFull = date('Y-m-d H:i:s');
 
-$basePath = '../';
-$pageTitle = 'Court Rentals';
-$activeNav = 'manager';
-$mnav = 'bookings';
-include __DIR__ . '/../header.php';
-include __DIR__ . '/nav.php';
+$flashOk = $_SESSION['flash_success'] ?? '';
+$flashErr = $_SESSION['flash_error'] ?? '';
+unset($_SESSION['flash_success'], $_SESSION['flash_error']);
 ?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Court Rentals | Play Together Pickleball</title>
+  <link rel="icon" type="image/png" href="../assets/img/logo-mark.png">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-rbsA2VBKQhggwzxH7pPCaAqO46MgnOM80zW1RWuH61DGLwZJEdK2Kadq2F9CUG65" crossorigin="anonymous">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
 
-<div class="container py-4">
-  <h1 class="h3 fw-bold mb-3">Court Rentals &mdash; <?php echo htmlspecialchars($venue['city']); ?></h1>
+<nav class="navbar navbar-expand-lg navbar-dark bg-green">
+  <div class="container">
+    <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" href="../index.html">
+      <img src="../assets/img/logo-mark.png" alt="Logo" width="32" height="32" class="rounded bg-white p-1">
+      <span>Play Together Pickleball</span>
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarNav">
+      <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-2">
+        <li class="nav-item"><a class="nav-link" href="../index.html">Home</a></li>
+        <li class="nav-item"><a class="nav-link" href="../venues.php">Courts</a></li>
+        <li class="nav-item"><a class="nav-link" href="../openplays.php">Open Play</a></li>
+        <li class="nav-item"><a class="nav-link active fw-bold" href="index.php">Manager</a></li>
+        <li class="nav-item"><a class="btn btn-light btn-sm fw-semibold text-success ms-lg-1" href="../venues.php">Book a Court</a></li>
+        <li class="nav-item"><button type="button" class="btn btn-outline-light btn-sm ms-lg-1" data-bs-toggle="modal" data-bs-target="#logoutModal">Log out</button></li>
+      </ul>
+    </div>
+  </div>
+</nav>
 
-  <?php if (!empty($errors)): ?>
-    <div class="alert alert-danger"><?php foreach ($errors as $er) { echo '<div>' . htmlspecialchars($er) . '</div>'; } ?></div>
+<div class="bg-white border-bottom py-2">
+  <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <ul class="nav nav-pills gap-1">
+      <li class="nav-item"><a class="nav-link py-1 px-3 text-success" href="index.php">Overview</a></li>
+      <li class="nav-item"><a class="nav-link py-1 px-3 text-success" href="openplays.php">Open Plays</a></li>
+      <li class="nav-item"><a class="nav-link py-1 px-3 text-success" href="courts.php">Courts</a></li>
+      <li class="nav-item"><a class="nav-link py-1 px-3 text-success" href="blocks.php">Blocked Hours</a></li>
+      <li class="nav-item"><a class="nav-link py-1 px-3 active bg-success" href="bookings.php">Rentals</a></li>
+      <li class="nav-item"><a class="nav-link py-1 px-3 text-success" href="venue.php">Branch Details</a></li>
+    </ul>
+
+    <form method="POST" action="switch_branch.php" class="d-flex align-items-center gap-2">
+      <input type="hidden" name="return_to" value="bookings.php">
+      <label for="switch_branch_id" class="small fw-semibold text-muted mb-0">Branch:</label>
+      <select id="switch_branch_id" name="switch_branch_id" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+        <?php foreach ($branches as $b): ?>
+          <option value="<?php echo (int)$b['id']; ?>" <?php echo (int)$b['id'] === $vid ? 'selected' : ''; ?>>
+            <?php echo htmlspecialchars($b['city'] . ' - ' . $b['name']); ?>
+          </option>
+        <?php endforeach; ?>
+      </select>
+    </form>
+  </div>
+</div>
+
+<main class="container py-4">
+  <?php if ($flashOk !== ''): ?>
+    <div class="alert alert-success"><?php echo htmlspecialchars($flashOk); ?></div>
   <?php endif; ?>
+  <?php if ($flashErr !== ''): ?>
+    <div class="alert alert-danger"><?php echo htmlspecialchars($flashErr); ?></div>
+  <?php endif; ?>
+
+  <h1 class="h3 fw-bold mb-3">Court Rentals &mdash; <?php echo htmlspecialchars($venue['city']); ?></h1>
 
   <?php if (empty($activeCourts)): ?>
     <div class="alert alert-light border mb-4"><a href="courts.php">Add an active pickleball court first</a> before creating rentals.</div>
   <?php else: ?>
     <div class="card p-4 mb-4">
       <h2 class="h5 fw-bold text-success mb-3">Create a Court Rental</h2>
-      <form method="POST" action="bookings.php">
+      <form method="POST" action="bookings_process.php">
         <input type="hidden" name="action" value="create">
         <input type="hidden" name="show" value="<?php echo $show; ?>">
         <div class="row g-3 mb-3">
@@ -138,7 +152,7 @@ include __DIR__ . '/nav.php';
             <label for="court_id" class="form-label fw-semibold">Court</label>
             <select id="court_id" name="court_id" class="form-select">
               <?php foreach ($activeCourts as $c): ?>
-                <option value="<?php echo (int)$c['id']; ?>"><?php echo htmlspecialchars($c['name']) . ' (' . money($c['hourly_rate']) . '/hr)'; ?></option>
+                <option value="<?php echo (int)$c['id']; ?>"><?php echo htmlspecialchars($c['name']) . ' (&#8369;' . number_format((float)$c['hourly_rate'], 2) . '/hr)'; ?></option>
               <?php endforeach; ?>
             </select>
           </div>
@@ -164,7 +178,7 @@ include __DIR__ . '/nav.php';
             <label for="start_hour" class="form-label fw-semibold">From</label>
             <select id="start_hour" name="start_hour" class="form-select">
               <?php for ($h = (int)$venue['opening_hour']; $h < (int)$venue['closing_hour']; $h++): ?>
-                <option value="<?php echo $h; ?>"><?php echo hour_label($h); ?></option>
+                <option value="<?php echo $h; ?>"><?php echo date('g:i A', mktime($h, 0, 0, 1, 1, 2000)); ?></option>
               <?php endfor; ?>
             </select>
           </div>
@@ -172,7 +186,7 @@ include __DIR__ . '/nav.php';
             <label for="end_hour" class="form-label fw-semibold">Until</label>
             <select id="end_hour" name="end_hour" class="form-select">
               <?php for ($h = (int)$venue['opening_hour'] + 1; $h <= (int)$venue['closing_hour']; $h++): ?>
-                <option value="<?php echo $h; ?>"><?php echo $h === 24 ? '12:00 AM (Midnight)' : hour_label($h); ?></option>
+                <option value="<?php echo $h; ?>"><?php echo $h === 24 ? '12:00 AM (Midnight)' : date('g:i A', mktime($h, 0, 0, 1, 1, 2000)); ?></option>
               <?php endfor; ?>
             </select>
           </div>
@@ -192,30 +206,22 @@ include __DIR__ . '/nav.php';
   <?php else: ?>
     <div class="table-responsive bg-white rounded border">
       <table class="table-form">
-        <tr>
-          <th>Ref</th>
-          <th>Date</th>
-          <th>Time</th>
-          <th>Court</th>
-          <th>Player</th>
-          <th>Total</th>
-          <th>Status</th>
-          <th></th>
-        </tr>
+        <tr><th>Ref</th><th>Date</th><th>Time</th><th>Court</th><th>Player</th><th>Total</th><th>Status</th><th></th></tr>
         <?php foreach ($rows as $b): ?>
           <?php
           $bid = (int)$b['id'];
           $startsAt = $b['booking_date'] . sprintf(' %02d:00:00', (int)$b['start_hour']);
           $future = ($b['status'] === 'confirmed' && $startsAt > $nowFull);
-          $timeText = hour_label($b['start_hour']) . ' to ' . (((int)$b['end_hour'] === 24) ? '12:00 AM' : hour_label($b['end_hour']));
+          $startStr = date('g:i A', mktime((int)$b['start_hour'], 0, 0, 1, 1, 2000));
+          $endStr = ((int)$b['end_hour'] === 24) ? '12:00 AM' : date('g:i A', mktime((int)$b['end_hour'], 0, 0, 1, 1, 2000));
           ?>
           <tr>
             <td><strong><?php echo htmlspecialchars($b['reference']); ?></strong></td>
-            <td><?php echo date_label($b['booking_date']); ?></td>
-            <td><?php echo htmlspecialchars($timeText); ?></td>
+            <td><?php echo date('D, M j, Y', strtotime($b['booking_date'])); ?></td>
+            <td><?php echo $startStr . ' to ' . $endStr; ?></td>
             <td><?php echo htmlspecialchars($b['court_name']); ?></td>
             <td><?php echo htmlspecialchars($b['player']); ?><br><span class="small text-muted"><?php echo htmlspecialchars($b['email']); ?></span></td>
-            <td><?php echo money($b['total_price']); ?></td>
+            <td>&#8369;<?php echo number_format((float)$b['total_price'], 2); ?></td>
             <td>
               <?php if ($b['status'] === 'confirmed'): ?>
                 <span class="badge bg-success">Confirmed</span>
@@ -230,21 +236,13 @@ include __DIR__ . '/nav.php';
                 <div class="modal fade" id="cancelRent<?php echo $bid; ?>" tabindex="-1" aria-hidden="true">
                   <div class="modal-dialog modal-dialog-centered">
                     <div class="modal-content">
-                      <form method="POST" action="bookings.php">
+                      <form method="POST" action="bookings_process.php">
                         <input type="hidden" name="action" value="cancel">
                         <input type="hidden" name="show" value="<?php echo $show; ?>">
                         <input type="hidden" name="id" value="<?php echo $bid; ?>">
-                        <div class="modal-header">
-                          <h5 class="modal-title">Cancel Booking?</h5>
-                          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                        </div>
-                        <div class="modal-body">
-                          Are you sure you want to cancel <strong><?php echo htmlspecialchars($b['player']); ?></strong>'s booking for <strong><?php echo htmlspecialchars($b['court_name']); ?></strong>?
-                        </div>
-                        <div class="modal-footer">
-                          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Keep Booking</button>
-                          <button type="submit" class="btn btn-danger">Yes, Cancel Booking</button>
-                        </div>
+                        <div class="modal-header"><h5 class="modal-title">Cancel Booking?</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+                        <div class="modal-body">Are you sure you want to cancel <strong><?php echo htmlspecialchars($b['player']); ?></strong>'s booking for <strong><?php echo htmlspecialchars($b['court_name']); ?></strong>?</div>
+                        <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Keep Booking</button><button type="submit" class="btn btn-danger">Yes, Cancel Booking</button></div>
                       </form>
                     </div>
                   </div>
@@ -256,6 +254,25 @@ include __DIR__ . '/nav.php';
       </table>
     </div>
   <?php endif; ?>
+</main>
+
+<div class="modal fade" id="logoutModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">Confirm Log Out</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-body">Are you sure you want to log out?</div>
+      <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><a href="../logout.php" class="btn btn-danger">Yes, Log Out</a></div>
+    </div>
+  </div>
 </div>
 
-<?php include __DIR__ . '/../footer.php'; ?>
+<footer class="py-4 bg-white border-top mt-auto">
+  <div class="container d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+    <div><strong class="text-success">Play Together Pickleball Club</strong><div class="small text-muted">Open Daily &middot; 6:00 AM - 11:00 PM</div></div>
+    <div class="small text-muted">Cavite Branches: Silang &middot; Dasmarinas &middot; Imus &middot; Bacoor &middot; Trece</div>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-kenU1KFdBIe4zVF0s0G1M5b4hcpxyD9F7jL+jjXkk+Q2h455rYXK/7HAuoJl+0I4" crossorigin="anonymous"></script>
+</body>
+</html>
