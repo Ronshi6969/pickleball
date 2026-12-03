@@ -4,8 +4,8 @@ html {
 
 body {
   font-family: "Segoe UI", Arial, sans-serif;
-  background-color: #eef5f0;
-  color: #1f2d25;
+  background-color: #dce7de;
+  color: #14241b;
   margin: 0;
   min-height: 100vh;
   display: flex;
@@ -16,9 +16,32 @@ main {
   flex: 1;
 }
 
+a {
+  color: #0b5d3b;
+}
+
+a:hover {
+  color: #074128;
+}
+
 /* Navbar (matching Lab 7 dark green #0b5d3b) */
 .bg-green {
   background-color: #0b5d3b !important;
+}
+
+.navbar-dark .navbar-brand,
+.navbar-dark .nav-link {
+  color: #e4ede6;
+}
+
+.navbar-dark .nav-link.active,
+.navbar-dark .nav-link:hover,
+.navbar-dark .nav-link:focus {
+  color: #f3f7f2;
+}
+
+.navbar-brand img.bg-white {
+  background-color: #e4ede6 !important;
 }
 
 /* Hero Banner with Court Background Photo (full bottom framing, flat overlay, no gradient/shadow) */
@@ -36,7 +59,7 @@ main {
   content: "";
   position: absolute;
   inset: 0;
-  background-color: rgba(11, 38, 25, 0.72);
+  background-color: rgba(11, 38, 25, 0.74);
 }
 
 .hero-wrap .container {
@@ -44,9 +67,62 @@ main {
   z-index: 1;
 }
 
+.hero-wrap .text-white {
+  color: #eef3ec !important;
+}
+
+.hero-wrap .border-light {
+  border-color: rgba(238, 243, 236, 0.3) !important;
+}
+
+/* Soft Sage Sections, Footer & Surfaces (replaces stark white) */
+.bg-white {
+  background-color: #d1dfd4 !important;
+}
+
+.bg-light {
+  background-color: #dde8df !important;
+  color: #14241b;
+}
+
+.table-responsive.bg-white {
+  background-color: #e9f0e6 !important;
+}
+
+.border,
+.border-top,
+.border-bottom {
+  border-color: #9bbba6 !important;
+}
+
+.text-muted,
+.form-text {
+  color: #354c3f !important;
+}
+
+.text-success {
+  color: #0b5d3b !important;
+}
+
+.text-dark {
+  color: #14241b !important;
+}
+
+.bg-success {
+  background-color: #0b5d3b !important;
+  color: #eef3ec !important;
+}
+
+.nav-pills .nav-link.active.bg-success {
+  background-color: #0b5d3b !important;
+  color: #eef3ec !important;
+}
+
 /* Clean Card Hover (Bootstrap Lab override without shadow/gradient) */
 .card {
-  border: 1px solid #a9c4b3;
+  background-color: #e9f0e6;
+  border: 1px solid #96b8a2;
+  color: #14241b;
   transition: border-color 0.2s ease;
 }
 
@@ -59,16 +135,119 @@ main {
   object-fit: cover;
 }
 
+/* List Groups, Accordions & Modals */
+.list-group-item {
+  background-color: #e2ebe3;
+  border-color: #a3c0ad;
+  color: #14241b;
+}
+
+.list-group-item-action:hover,
+.list-group-item-action:focus {
+  background-color: #d5e3d8;
+  color: #0b5d3b;
+}
+
+.accordion-item {
+  background-color: #e9f0e6;
+  border-color: #96b8a2;
+  color: #14241b;
+}
+
+.accordion-button {
+  background-color: #e2ebe3;
+  color: #14241b;
+}
+
+.accordion-button:not(.collapsed) {
+  background-color: #cde0d3;
+  color: #0b5d3b;
+  box-shadow: none;
+}
+
+.accordion-body {
+  background-color: #e9f0e6;
+  color: #14241b;
+}
+
+.modal-content {
+  background-color: #e9f0e6;
+  border: 1px solid #8eb09b;
+  color: #14241b;
+}
+
+.modal-header,
+.modal-footer {
+  border-color: #b4cbbd;
+}
+
+/* Alerts & Badges */
+.alert-light {
+  background-color: #e4ede6;
+  border-color: #96b8a2;
+  color: #14241b;
+}
+
+.alert-success {
+  background-color: #cde3d3;
+  border-color: #7eb08e;
+  color: #0d3a24;
+}
+
+.alert-danger {
+  background-color: #f0d7d7;
+  border-color: #c98c8c;
+  color: #5c1919;
+}
+
+.badge.bg-light {
+  background-color: #d6e3d9 !important;
+  color: #14241b !important;
+  border-color: #8eb09b !important;
+}
+
+/* Form Controls */
+.form-control,
+.form-select {
+  background-color: #f1f5ee;
+  border: 1px solid #84a691;
+  color: #14241b;
+}
+
+.form-control:focus,
+.form-select:focus {
+  background-color: #f4f8f1;
+  border-color: #0b5d3b;
+  color: #14241b;
+  box-shadow: 0 0 0 0.2rem rgba(11, 93, 59, 0.2);
+}
+
+.form-control::placeholder {
+  color: #4d6658;
+  opacity: 1;
+}
+
+.form-check-input {
+  background-color: #f1f5ee;
+  border-color: #6b8e78;
+}
+
+.form-check-input:checked {
+  background-color: #0b5d3b;
+  border-color: #0b5d3b;
+}
+
 /* Lab 7 Form Box & Table Form Styles */
 .form-box {
-  background-color: #ffffff;
-  border: 1px solid #a9c4b3;
+  background-color: #e9f0e6;
+  border: 1px solid #96b8a2;
   border-top: 5px solid #0b5d3b;
   padding: 28px;
   border-radius: 10px;
   width: 100%;
   max-width: 520px;
   margin: 24px auto;
+  color: #14241b;
 }
 
 .form-box.wide {
@@ -80,6 +259,30 @@ main {
   color: #0b5d3b;
 }
 
+/* Tables */
+.table {
+  --bs-table-bg: #e9f0e6;
+  --bs-table-striped-bg: #dfe9e0;
+  --bs-table-hover-bg: #d4e2d7;
+  --bs-table-color: #14241b;
+  color: #14241b;
+  border-color: #9bbba6;
+}
+
+.table > :not(caption) > * > * {
+  background-color: transparent;
+  border-bottom-color: #a9c4b3;
+  color: #14241b;
+}
+
+.table thead th,
+.table-light th,
+.table-light td {
+  background-color: #cde0d3 !important;
+  color: #09492e !important;
+  border-color: #96b8a2 !important;
+}
+
 .table-form {
   width: 100%;
   border-collapse: collapse;
@@ -87,7 +290,7 @@ main {
 
 .table-form th,
 .table-form td {
-  border: 1px solid #a9c4b3;
+  border: 1px solid #9bbba6;
   padding: 10px 14px;
   text-align: left;
   vertical-align: middle;
@@ -95,17 +298,22 @@ main {
 
 .table-form th {
   background-color: #0b5d3b;
-  color: #ffffff;
+  color: #eef3ec;
+}
+
+.table-form td {
+  background-color: #e9f0e6;
+  color: #14241b;
 }
 
 .table-form tr:nth-child(even) td {
-  background-color: #f3f8f4;
+  background-color: #dfeae1;
 }
 
 .table-form tr.section td {
-  background-color: #d9eadf;
+  background-color: #cde0d3;
   font-weight: 700;
-  color: #0b5d3b;
+  color: #09492e;
 }
 
 .table-form td:first-child {
@@ -113,30 +321,68 @@ main {
   width: 34%;
 }
 
-/* Green Action Button matching Lab 7 (#0b6b3f) */
+/* Green Action Buttons matching Lab 7 (#0b6b3f) */
 .btn-green {
   background-color: #0b6b3f;
   border-color: #0b6b3f;
-  color: #ffffff;
+  color: #eef3ec;
 }
 
 .btn-green:hover,
 .btn-green:focus {
   background-color: #084d2d;
   border-color: #084d2d;
-  color: #ffffff;
+  color: #eef3ec;
 }
 
 .btn-outline-green {
-  border-color: #0b6b3f;
-  color: #0b6b3f;
-  background-color: #ffffff;
+  border-color: #0b5d3b;
+  color: #0b5d3b;
+  background-color: #e2ebe3;
 }
 
-.btn-outline-green:hover {
-  background-color: #0b6b3f;
-  border-color: #0b6b3f;
-  color: #ffffff;
+.btn-outline-green:hover,
+.btn-outline-green:focus {
+  background-color: #0b5d3b;
+  border-color: #0b5d3b;
+  color: #eef3ec;
+}
+
+.btn-light {
+  background-color: #d6e4da;
+  border-color: #9bbba6;
+  color: #09492e;
+}
+
+.btn-light:hover,
+.btn-light:focus {
+  background-color: #c7d9cc;
+  border-color: #84aa92;
+  color: #073823;
+}
+
+.btn-outline-light {
+  border-color: #bfd4c6;
+  color: #eef3ec;
+}
+
+.btn-outline-light:hover,
+.btn-outline-light:focus {
+  background-color: #dde8df;
+  border-color: #dde8df;
+  color: #0b5d3b;
+}
+
+.btn-outline-secondary {
+  color: #1f3529;
+  border-color: #6a8a76;
+}
+
+.btn-outline-secondary:hover,
+.btn-outline-secondary:focus {
+  background-color: #c7d9cc;
+  border-color: #52705e;
+  color: #14241b;
 }
 
 /* Profile & Branch Photos */
@@ -153,7 +399,7 @@ main {
   height: 96px;
   border-radius: 50%;
   background-color: #0b5d3b;
-  color: #ffffff;
+  color: #eef3ec;
   font-size: 28px;
   font-weight: 700;
   display: flex;
@@ -168,7 +414,7 @@ main {
   aspect-ratio: 16 / 9;
   object-fit: cover;
   border-radius: 8px;
-  border: 1px solid #a9c4b3;
+  border: 1px solid #96b8a2;
 }
 
 .radios label {
@@ -185,9 +431,10 @@ main {
 .receipt-box {
   max-width: 520px;
   margin: 28px auto;
-  background-color: #ffffff;
-  border: 1px solid #a9c4b3;
+  background-color: #e9f0e6;
+  border: 1px solid #96b8a2;
   border-top: 5px solid #0b5d3b;
   border-radius: 10px;
   padding: 28px;
+  color: #14241b;
 }
