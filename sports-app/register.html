@@ -61,7 +61,13 @@
         </tr>
         <tr>
           <td><label for="password2">Confirm Password*</label></td>
-          <td><input type="password" class="form-control" id="password2" name="password2" minlength="8" required></td>
+          <td>
+            <input type="password" class="form-control" id="password2" name="password2" minlength="8" required>
+            <div class="form-check mt-2">
+              <input class="form-check-input" type="checkbox" id="showRegPass" onclick="var t = this.checked ? 'text' : 'password'; document.getElementById('password').type = t; document.getElementById('password2').type = t;">
+              <label class="form-check-label small" for="showRegPass">Show password</label>
+            </div>
+          </td>
         </tr>
         <tr class="section"><td colspan="2">2.) Pickleball Preferences</td></tr>
         <tr>
