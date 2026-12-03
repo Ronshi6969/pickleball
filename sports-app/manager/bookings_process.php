@@ -32,10 +32,6 @@ if (!$venue) {
 }
 $vid = (int)$venue['id'];
 
-$resSport = sqlsrv_query($conn, "SELECT TOP 1 id FROM sports WHERE name = 'Pickleball'");
-$rowSport = sqlsrv_fetch_array($resSport, SQLSRV_FETCH_ASSOC);
-$pid = $rowSport ? (int)$rowSport['id'] : 1;
-
 $today = date('Y-m-d');
 $show = ((isset($_POST['show']) ? $_POST['show'] : 'upcoming') === 'all') ? 'all' : 'upcoming';
 $action = (isset($_POST['action']) ? $_POST['action'] : '');
@@ -47,7 +43,7 @@ if ($action === 'create') {
     $start = (isset($_POST['start_hour']) ? (int)$_POST['start_hour'] : -1);
     $end = (isset($_POST['end_hour']) ? (int)$_POST['end_hour'] : -1);
 
-    $court = sqlsrv_fetch_array(sqlsrv_query($conn, "SELECT id, name, hourly_rate FROM courts WHERE id = ? AND venue_id = ? AND sport_id = ? AND is_active = 1", array($courtId, $vid, $pid)), SQLSRV_FETCH_ASSOC);
+    $court = sqlsrv_fetch_array(sqlsrv_query($conn, "SELECT id, name, hourly_rate FROM courts WHERE id = ? AND venue_id = ? AND is_active = 1", array($courtId, $vid)), SQLSRV_FETCH_ASSOC);
     $player = sqlsrv_fetch_array(sqlsrv_query($conn, "SELECT id, name FROM users WHERE id = ? AND role = 'player'", array($playerId)), SQLSRV_FETCH_ASSOC);
 
     if (!$court || !$player || strlen($date) !== 10 || !strtotime($date) || $date < $today || $start >= $end || $start < (int)$venue['opening_hour'] || $end > (int)$venue['closing_hour']) {

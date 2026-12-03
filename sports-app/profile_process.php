@@ -75,13 +75,6 @@ if (!$resUpd) {
 
 $_SESSION['name'] = $name;
 
-$resSport = sqlsrv_query($conn, "SELECT TOP 1 id FROM sports WHERE name = 'Pickleball'");
-$rowSport = sqlsrv_fetch_array($resSport, SQLSRV_FETCH_ASSOC);
-$pid = $rowSport ? (int)$rowSport['id'] : 1;
-
-sqlsrv_query($conn, "DELETE FROM user_sports WHERE user_id = ?", array($uid));
-sqlsrv_query($conn, "INSERT INTO user_sports (user_id, sport_id) VALUES (?, ?)", array($uid, $pid));
-
 $_SESSION['flash_success'] = 'Profile saved.';
 header("Location: dashboard.php");
 exit;

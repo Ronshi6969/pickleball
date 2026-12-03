@@ -20,16 +20,12 @@ date_default_timezone_set('Asia/Manila');
 $loggedIn = isset($_SESSION['user_id']);
 $userRole = (isset($_SESSION['role']) ? $_SESSION['role'] : '');
 
-$resSport = sqlsrv_query($conn, "SELECT TOP 1 id FROM sports WHERE name = 'Pickleball'");
-$rowSport = sqlsrv_fetch_array($resSport, SQLSRV_FETCH_ASSOC);
-$pid = $rowSport ? (int)$rowSport['id'] : 1;
-
 $id = (isset($_GET['id']) ? (int)$_GET['id'] : 0);
 $sqlCourt = "SELECT c.id, c.name, c.hourly_rate, v.name AS venue_name, v.address, v.city, v.photo, v.description, v.opening_hour, v.closing_hour
              FROM courts c
              JOIN venues v ON v.id = c.venue_id
-             WHERE c.id = ? AND c.is_active = 1 AND c.sport_id = ?";
-$resCourt = sqlsrv_query($conn, $sqlCourt, array($id, $pid));
+             WHERE c.id = ? AND c.is_active = 1";
+$resCourt = sqlsrv_query($conn, $sqlCourt, array($id));
 $court = sqlsrv_fetch_array($resCourt, SQLSRV_FETCH_ASSOC);
 
 if (!$court) {

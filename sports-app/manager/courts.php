@@ -23,9 +23,6 @@ if (!isset($_SESSION['user_id']) || (isset($_SESSION['role']) ? $_SESSION['role'
 }
 
 $uid = (int)$_SESSION['user_id'];
-$resSport = sqlsrv_query($conn, "SELECT TOP 1 id FROM sports WHERE name = 'Pickleball'");
-$rowSport = sqlsrv_fetch_array($resSport, SQLSRV_FETCH_ASSOC);
-$pid = $rowSport ? (int)$rowSport['id'] : 1;
 
 $branches = [];
 $resAll = sqlsrv_query($conn, "SELECT * FROM venues WHERE manager_id = ? ORDER BY city, id", array($uid));
@@ -41,12 +38,12 @@ $vid = (int)$venue['id'];
 $editId = (isset($_GET['edit']) ? (int)$_GET['edit'] : 0);
 $editing = null;
 if ($editId > 0) {
-    $resEd = sqlsrv_query($conn, "SELECT * FROM courts WHERE id = ? AND venue_id = ? AND sport_id = ?", array($editId, $vid, $pid));
+    $resEd = sqlsrv_query($conn, "SELECT * FROM courts WHERE id = ? AND venue_id = ?", array($editId, $vid));
     $editing = sqlsrv_fetch_array($resEd, SQLSRV_FETCH_ASSOC);
 }
 
 $courts = [];
-$resList = sqlsrv_query($conn, "SELECT * FROM courts WHERE venue_id = ? AND sport_id = ? ORDER BY name", array($vid, $pid));
+$resList = sqlsrv_query($conn, "SELECT * FROM courts WHERE venue_id = ? ORDER BY name", array($vid));
 while ($r = sqlsrv_fetch_array($resList, SQLSRV_FETCH_ASSOC)) { $courts[] = $r; }
 
 $flashOk = (isset($_SESSION['flash_success']) ? $_SESSION['flash_success'] : '');

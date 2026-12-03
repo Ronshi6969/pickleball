@@ -58,12 +58,6 @@ if ($result1) {
     $row = sqlsrv_fetch_array($resultid, SQLSRV_FETCH_ASSOC);
     $uid = (int)$row['new_id'];
 
-    $resSport = sqlsrv_query($conn, "SELECT TOP 1 id FROM sports WHERE name = 'Pickleball'");
-    $rowSport = sqlsrv_fetch_array($resSport, SQLSRV_FETCH_ASSOC);
-    $pid = $rowSport ? (int)$rowSport['id'] : 1;
-
-    sqlsrv_query($conn, "INSERT INTO user_sports (user_id, sport_id) VALUES (?, ?)", array($uid, $pid));
-
     $_SESSION['user_id'] = $uid;
     $_SESSION['name'] = $name;
     $_SESSION['role'] = 'player';

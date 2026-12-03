@@ -23,9 +23,6 @@ if (!isset($_SESSION['user_id']) || (isset($_SESSION['role']) ? $_SESSION['role'
 }
 
 $uid = (int)$_SESSION['user_id'];
-$resSport = sqlsrv_query($conn, "SELECT TOP 1 id FROM sports WHERE name = 'Pickleball'");
-$rowSport = sqlsrv_fetch_array($resSport, SQLSRV_FETCH_ASSOC);
-$pid = $rowSport ? (int)$rowSport['id'] : 1;
 
 $branches = [];
 $resAll = sqlsrv_query($conn, "SELECT * FROM venues WHERE manager_id = ? ORDER BY city, id", array($uid));
@@ -60,9 +57,9 @@ if ($rosterId > 0) {
 $plays = [];
 $sqlPlays = "SELECT o.*, COALESCE((SELECT SUM(r.slots) FROM open_play_registrations r WHERE r.open_play_id = o.id AND r.status = 'joined'), 0) AS taken
              FROM open_plays o
-             WHERE o.venue_id = ? AND o.sport_id = ?
+             WHERE o.venue_id = ?
              ORDER BY o.play_date DESC, o.start_time";
-$resPlays = sqlsrv_query($conn, $sqlPlays, array($vid, $pid));
+$resPlays = sqlsrv_query($conn, $sqlPlays, array($vid));
 while ($r = sqlsrv_fetch_array($resPlays, SQLSRV_FETCH_ASSOC)) { $plays[] = $r; }
 
 $flashOk = (isset($_SESSION['flash_success']) ? $_SESSION['flash_success'] : '');

@@ -32,10 +32,6 @@ if (!$rowV) {
 }
 $vid = $rowV ? (int)$rowV['id'] : 0;
 
-$resSport = sqlsrv_query($conn, "SELECT TOP 1 id FROM sports WHERE name = 'Pickleball'");
-$rowSport = sqlsrv_fetch_array($resSport, SQLSRV_FETCH_ASSOC);
-$pid = $rowSport ? (int)$rowSport['id'] : 1;
-
 $action = (isset($_POST['action']) ? $_POST['action'] : '');
 $cid = (isset($_POST['id']) ? (int)$_POST['id'] : 0);
 
@@ -53,7 +49,7 @@ if ($action === 'save') {
         sqlsrv_query($conn, "UPDATE courts SET name = ?, hourly_rate = ? WHERE id = ? AND venue_id = ?", array($cname, $rate, $cid, $vid));
         $_SESSION['flash_success'] = 'Court updated.';
     } else {
-        sqlsrv_query($conn, "INSERT INTO courts (venue_id, sport_id, name, hourly_rate) VALUES (?, ?, ?, ?)", array($vid, $pid, $cname, $rate));
+        sqlsrv_query($conn, "INSERT INTO courts (venue_id, name, hourly_rate) VALUES (?, ?, ?)", array($vid, $cname, $rate));
         $_SESSION['flash_success'] = 'Court added.';
     }
 } elseif ($action === 'toggle') {

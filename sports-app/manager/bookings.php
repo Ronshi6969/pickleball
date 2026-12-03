@@ -23,9 +23,6 @@ if (!isset($_SESSION['user_id']) || (isset($_SESSION['role']) ? $_SESSION['role'
 }
 
 $uid = (int)$_SESSION['user_id'];
-$resSport = sqlsrv_query($conn, "SELECT TOP 1 id FROM sports WHERE name = 'Pickleball'");
-$rowSport = sqlsrv_fetch_array($resSport, SQLSRV_FETCH_ASSOC);
-$pid = $rowSport ? (int)$rowSport['id'] : 1;
 
 $branches = [];
 $resAll = sqlsrv_query($conn, "SELECT * FROM venues WHERE manager_id = ? ORDER BY city, id", array($uid));
@@ -42,7 +39,7 @@ $today = date('Y-m-d');
 $show = ((isset($_GET['show']) ? $_GET['show'] : 'upcoming') === 'all') ? 'all' : 'upcoming';
 
 $activeCourts = [];
-$resAc = sqlsrv_query($conn, "SELECT id, name, hourly_rate FROM courts WHERE venue_id = ? AND sport_id = ? AND is_active = 1 ORDER BY name", array($vid, $pid));
+$resAc = sqlsrv_query($conn, "SELECT id, name, hourly_rate FROM courts WHERE venue_id = ? AND is_active = 1 ORDER BY name", array($vid));
 while ($r = sqlsrv_fetch_array($resAc, SQLSRV_FETCH_ASSOC)) { $activeCourts[] = $r; }
 
 $players = [];
@@ -54,8 +51,8 @@ $sql = "SELECT b.id, b.reference, b.booking_date, b.start_hour, b.end_hour, b.to
         FROM bookings b
         JOIN courts c ON c.id = b.court_id
         JOIN users u ON u.id = b.user_id
-        WHERE c.venue_id = ? AND c.sport_id = ?";
-$params = array($vid, $pid);
+        WHERE c.venue_id = ?";
+$params = array($vid);
 if ($show === 'upcoming') {
     $sql .= " AND b.status = 'confirmed' AND b.booking_date >= ?";
     $params[] = $today;

@@ -32,10 +32,6 @@ if (!$rowV) {
 }
 $vid = $rowV ? (int)$rowV['id'] : 0;
 
-$resSport = sqlsrv_query($conn, "SELECT TOP 1 id FROM sports WHERE name = 'Pickleball'");
-$rowSport = sqlsrv_fetch_array($resSport, SQLSRV_FETCH_ASSOC);
-$pid = $rowSport ? (int)$rowSport['id'] : 1;
-
 $today = date('Y-m-d');
 $action = (isset($_POST['action']) ? $_POST['action'] : '');
 $opId = (isset($_POST['id']) ? (int)$_POST['id'] : 0);
@@ -79,8 +75,8 @@ if ($action === 'save') {
         sqlsrv_query($conn, $sqlU, array($title, $desc !== '' ? $desc : null, $date, $start, $end, $skill, $used, $max, $price, $opId, $vid));
         $_SESSION['flash_success'] = 'Open play updated.';
     } else {
-        $sqlI = "INSERT INTO open_plays (title, description, play_date, start_time, end_time, sport_id, skill_level, courts_used, max_slots, price, venue_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)";
-        sqlsrv_query($conn, $sqlI, array($title, $desc !== '' ? $desc : null, $date, $start, $end, $pid, $skill, $used, $max, $price, $vid));
+        $sqlI = "INSERT INTO open_plays (title, description, play_date, start_time, end_time, skill_level, courts_used, max_slots, price, venue_id) VALUES (?,?,?,?,?,?,?,?,?,?)";
+        sqlsrv_query($conn, $sqlI, array($title, $desc !== '' ? $desc : null, $date, $start, $end, $skill, $used, $max, $price, $vid));
         $_SESSION['flash_success'] = 'Open play created.';
     }
 } elseif ($action === 'delete') {

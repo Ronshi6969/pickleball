@@ -22,10 +22,6 @@ $userRole = (isset($_SESSION['role']) ? $_SESSION['role'] : '');
 $isPlayer = $loggedIn && $userRole === 'player';
 $uid = (isset($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0);
 
-$resSport = sqlsrv_query($conn, "SELECT TOP 1 id FROM sports WHERE name = 'Pickleball'");
-$rowSport = sqlsrv_fetch_array($resSport, SQLSRV_FETCH_ASSOC);
-$pid = $rowSport ? (int)$rowSport['id'] : 1;
-
 $today = date('Y-m-d');
 $nowTime = date('H:i:s');
 $nowFull = date('Y-m-d H:i:s');
@@ -42,9 +38,8 @@ $sql = "SELECT o.*, v.name AS venue_name, v.city,
                o.max_slots - COALESCE((SELECT SUM(r.slots) FROM open_play_registrations r WHERE r.open_play_id = o.id AND r.status = 'joined'), 0) AS slots_left
         FROM open_plays o
         JOIN venues v ON v.id = o.venue_id
-        WHERE (o.play_date > ? OR (o.play_date = ? AND o.end_time > ?))
-          AND o.sport_id = ?";
-$params = array($today, $today, $nowTime, $pid);
+        WHERE (o.play_date > ? OR (o.play_date = ? AND o.end_time > ?))";
+$params = array($today, $today, $nowTime);
 if ($filterDate !== '') {
     $sql .= " AND o.play_date = ?";
     $params[] = $filterDate;

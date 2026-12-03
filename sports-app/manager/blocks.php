@@ -23,9 +23,6 @@ if (!isset($_SESSION['user_id']) || (isset($_SESSION['role']) ? $_SESSION['role'
 }
 
 $uid = (int)$_SESSION['user_id'];
-$resSport = sqlsrv_query($conn, "SELECT TOP 1 id FROM sports WHERE name = 'Pickleball'");
-$rowSport = sqlsrv_fetch_array($resSport, SQLSRV_FETCH_ASSOC);
-$pid = $rowSport ? (int)$rowSport['id'] : 1;
 
 $branches = [];
 $resAll = sqlsrv_query($conn, "SELECT * FROM venues WHERE manager_id = ? ORDER BY city, id", array($uid));
@@ -41,16 +38,16 @@ $vid = (int)$venue['id'];
 $today = date('Y-m-d');
 
 $courts = [];
-$resC = sqlsrv_query($conn, "SELECT id, name FROM courts WHERE venue_id = ? AND sport_id = ? ORDER BY name", array($vid, $pid));
+$resC = sqlsrv_query($conn, "SELECT id, name FROM courts WHERE venue_id = ? ORDER BY name", array($vid));
 while ($r = sqlsrv_fetch_array($resC, SQLSRV_FETCH_ASSOC)) { $courts[] = $r; }
 
 $blocks = [];
 $sqlBl = "SELECT cb.id, cb.block_date, cb.start_hour, cb.end_hour, cb.reason, c.name AS court_name
           FROM court_blocks cb
           JOIN courts c ON c.id = cb.court_id
-          WHERE c.venue_id = ? AND c.sport_id = ? AND cb.block_date >= ?
+          WHERE c.venue_id = ? AND cb.block_date >= ?
           ORDER BY cb.block_date, cb.start_hour, c.name";
-$resBl = sqlsrv_query($conn, $sqlBl, array($vid, $pid, $today));
+$resBl = sqlsrv_query($conn, $sqlBl, array($vid, $today));
 while ($r = sqlsrv_fetch_array($resBl, SQLSRV_FETCH_ASSOC)) { $blocks[] = $r; }
 
 $flashOk = (isset($_SESSION['flash_success']) ? $_SESSION['flash_success'] : '');

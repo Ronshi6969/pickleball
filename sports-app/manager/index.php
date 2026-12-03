@@ -23,9 +23,6 @@ if (!isset($_SESSION['user_id']) || (isset($_SESSION['role']) ? $_SESSION['role'
 }
 
 $uid = (int)$_SESSION['user_id'];
-$resSport = sqlsrv_query($conn, "SELECT TOP 1 id FROM sports WHERE name = 'Pickleball'");
-$rowSport = sqlsrv_fetch_array($resSport, SQLSRV_FETCH_ASSOC);
-$pid = $rowSport ? (int)$rowSport['id'] : 1;
 
 $branches = [];
 $resAll = sqlsrv_query($conn, "SELECT * FROM venues WHERE manager_id = ? ORDER BY city, id", array($uid));
@@ -48,10 +45,10 @@ $_SESSION['manager_branch_id'] = (int)$venue['id'];
 $vid = (int)$venue['id'];
 
 $today = date('Y-m-d');
-$r1 = sqlsrv_fetch_array(sqlsrv_query($conn, "SELECT COUNT(*) AS cnt FROM courts WHERE venue_id = ? AND sport_id = ? AND is_active = 1", array($vid, $pid)), SQLSRV_FETCH_ASSOC);
-$r2 = sqlsrv_fetch_array(sqlsrv_query($conn, "SELECT COUNT(*) AS cnt FROM bookings b JOIN courts c ON c.id = b.court_id WHERE c.venue_id = ? AND c.sport_id = ? AND b.status = 'confirmed' AND b.booking_date >= ?", array($vid, $pid, $today)), SQLSRV_FETCH_ASSOC);
-$r3 = sqlsrv_fetch_array(sqlsrv_query($conn, "SELECT COUNT(*) AS cnt FROM open_plays WHERE venue_id = ? AND sport_id = ? AND play_date >= ?", array($vid, $pid, $today)), SQLSRV_FETCH_ASSOC);
-$r4 = sqlsrv_fetch_array(sqlsrv_query($conn, "SELECT COALESCE(SUM(r.slots), 0) AS cnt FROM open_play_registrations r JOIN open_plays o ON o.id = r.open_play_id WHERE o.venue_id = ? AND o.sport_id = ? AND o.play_date >= ? AND r.status = 'joined'", array($vid, $pid, $today)), SQLSRV_FETCH_ASSOC);
+$r1 = sqlsrv_fetch_array(sqlsrv_query($conn, "SELECT COUNT(*) AS cnt FROM courts WHERE venue_id = ? AND is_active = 1", array($vid)), SQLSRV_FETCH_ASSOC);
+$r2 = sqlsrv_fetch_array(sqlsrv_query($conn, "SELECT COUNT(*) AS cnt FROM bookings b JOIN courts c ON c.id = b.court_id WHERE c.venue_id = ? AND b.status = 'confirmed' AND b.booking_date >= ?", array($vid, $today)), SQLSRV_FETCH_ASSOC);
+$r3 = sqlsrv_fetch_array(sqlsrv_query($conn, "SELECT COUNT(*) AS cnt FROM open_plays WHERE venue_id = ? AND play_date >= ?", array($vid, $today)), SQLSRV_FETCH_ASSOC);
+$r4 = sqlsrv_fetch_array(sqlsrv_query($conn, "SELECT COALESCE(SUM(r.slots), 0) AS cnt FROM open_play_registrations r JOIN open_plays o ON o.id = r.open_play_id WHERE o.venue_id = ? AND o.play_date >= ? AND r.status = 'joined'", array($vid, $today)), SQLSRV_FETCH_ASSOC);
 
 $branchImg = (!empty($venue['photo']) && file_exists('../' . $venue['photo'])) ? ('../' . $venue['photo']) : '../assets/img/branch-default.jpg';
 
@@ -158,7 +155,7 @@ unset($_SESSION['flash_success'], $_SESSION['flash_error']);
       <?php
       $bid = (int)$b['id'];
       $isCur = ($bid === $vid);
-      $rc = sqlsrv_fetch_array(sqlsrv_query($conn, "SELECT COUNT(*) AS cnt FROM courts WHERE venue_id = ? AND sport_id = ? AND is_active = 1", array($bid, $pid)), SQLSRV_FETCH_ASSOC);
+      $rc = sqlsrv_fetch_array(sqlsrv_query($conn, "SELECT COUNT(*) AS cnt FROM courts WHERE venue_id = ? AND is_active = 1", array($bid)), SQLSRV_FETCH_ASSOC);
       ?>
       <div class="col-12 col-sm-6 col-lg">
         <div class="card h-100 <?php echo $isCur ? 'border-success bg-light' : ''; ?>">

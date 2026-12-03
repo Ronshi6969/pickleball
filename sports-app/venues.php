@@ -20,18 +20,14 @@ date_default_timezone_set('Asia/Manila');
 $loggedIn = isset($_SESSION['user_id']);
 $userRole = (isset($_SESSION['role']) ? $_SESSION['role'] : '');
 
-$resSport = sqlsrv_query($conn, "SELECT TOP 1 id FROM sports WHERE name = 'Pickleball'");
-$rowSport = sqlsrv_fetch_array($resSport, SQLSRV_FETCH_ASSOC);
-$pid = $rowSport ? (int)$rowSport['id'] : 1;
-
 $location = (isset($_GET['location']) ? trim($_GET['location']) : '');
 
 $sqlLocs = "SELECT v.city, v.name, COUNT(c.id) AS court_count
             FROM venues v
-            LEFT JOIN courts c ON c.venue_id = v.id AND c.is_active = 1 AND c.sport_id = ?
+            LEFT JOIN courts c ON c.venue_id = v.id AND c.is_active = 1
             GROUP BY v.city, v.name
             ORDER BY v.city";
-$resLocs = sqlsrv_query($conn, $sqlLocs, array($pid));
+$resLocs = sqlsrv_query($conn, $sqlLocs);
 $locations = [];
 while ($row = sqlsrv_fetch_array($resLocs, SQLSRV_FETCH_ASSOC)) {
     $locations[] = $row;
@@ -40,8 +36,8 @@ while ($row = sqlsrv_fetch_array($resLocs, SQLSRV_FETCH_ASSOC)) {
 $sqlCourts = "SELECT c.id, c.name, c.hourly_rate, v.name AS venue_name, v.address, v.city, v.photo, v.opening_hour, v.closing_hour
               FROM courts c
               JOIN venues v ON v.id = c.venue_id
-              WHERE c.is_active = 1 AND c.sport_id = ?";
-$params = array($pid);
+              WHERE c.is_active = 1";
+$params = [];
 if ($location !== '') {
     $sqlCourts .= " AND (v.city LIKE ? OR v.address LIKE ?)";
     $like = '%' . $location . '%';
